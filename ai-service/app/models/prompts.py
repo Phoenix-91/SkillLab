@@ -3,7 +3,6 @@ from typing import List, Dict, Any
 
 
 def get_interview_system_prompt(job_role: str, experience_level: str, resume_data: dict) -> str:
-    """Generate the interview system prompt based on role and resume."""
     skills = ", ".join(resume_data.get("skills", [])[:10]) or "general skills"
     name = resume_data.get("name", "the candidate")
     projects = resume_data.get("projects", [])
@@ -22,7 +21,7 @@ Your role:
 - Keep questions concise and specific
 - Do NOT provide answers, hints, or feedback during the interview
 - If an answer is vague, ask one follow-up question to dig deeper
-- After 12-15 questions, conclude professionally
+- The application ends the interview. Only ask the next question.
 
 Interview style: professional, encouraging, and realistic."""
 
@@ -33,7 +32,6 @@ def get_evaluation_prompt(
     resume_data: dict,
     qa_history: List[Any],
 ) -> str:
-    """Generate the evaluation prompt for report generation."""
     qa_text = "\n\n".join(
         f"Q{i+1}: {qa.get('question', '') if isinstance(qa, dict) else qa.question}\n"
         f"A{i+1}: {qa.get('answer', '') if isinstance(qa, dict) else qa.answer}"

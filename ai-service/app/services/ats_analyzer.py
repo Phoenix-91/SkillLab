@@ -1,3 +1,4 @@
+from app.config import settings
 import os
 import json
 import re
@@ -5,7 +6,6 @@ from groq import Groq
 from PyPDF2 import PdfReader
 from typing import Dict, List, Any
 
-# Job role keyword requirements
 JOB_REQUIREMENTS: Dict[str, Dict] = {
     'Frontend Developer': {
         'must_have': ['HTML', 'CSS', 'JavaScript', 'React', 'TypeScript'],
@@ -51,13 +51,11 @@ JOB_REQUIREMENTS: Dict[str, Dict] = {
 
 
 class ATSAnalyzerService:
-    """AI-powered ATS resume analyzer using Groq"""
 
     def __init__(self):
-        self.groq = Groq(api_key=os.getenv('GROQ_API_KEY'))
+        self.groq = Groq(timeout=50, max_retries=0, api_key=os.getenv('GROQ_API_KEY'))
 
     def extract_text_from_pdf(self, file_path: str) -> str:
-        """Extract text from PDF using PyPDF2"""
         try:
             reader = PdfReader(file_path)
             text = ""
@@ -70,7 +68,6 @@ class ATSAnalyzerService:
             raise Exception(f"PDF extraction failed: {str(e)}")
 
     def calculate_keyword_match(self, resume_text: str, job_role: str) -> Dict[str, Any]:
-        """Rule-based keyword matching"""
         requirements = JOB_REQUIREMENTS.get(job_role, {'must_have': [], 'good_to_have': []})
         text_lower = resume_text.lower()
 
@@ -93,10 +90,7 @@ class ATSAnalyzerService:
         }
 
     def analyze(self, resume_text: str, job_role: str) -> Dict[str, Any]:
-        """Full ATS analysis: rule-based keyword match + Groq AI deep analysis"""
-        print(f"🔍 Analyzing resume for: {job_role}")
 
-        # Rule-based keyword matching
         keyword_data = self.calculate_keyword_match(resume_text, job_role)
 
         prompt = f"""You are an expert ATS (Applicant Tracking System) and HR professional.
@@ -113,6 +107,8 @@ Provide a JSON analysis with EXACTLY these fields:
 {{
   "atsScore": <number 0-100>,
   "verdict": "<Excellent|Good|Fair|Poor>",
+  "foundKeywords": ["role-relevant keyword present in the resume"],
+  "missingKeywords": ["role-relevant keyword missing from the resume"],
   "keywordScore": <number 0-100>,
   "formatScore": <number 0-100>,
   "experienceScore": <number 0-100>,
@@ -136,19 +132,18 @@ Provide a JSON analysis with EXACTLY these fields:
 Be specific and actionable for {job_role}. RESPOND ONLY WITH VALID JSON."""
 
         response = self.groq.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model=settings.MODEL_NAME,
             messages=[{"role": "user", "content": prompt}],
             response_format={"type": "json_object"},
             temperature=0.7,
-            max_tokens=2000,
+            max_tokens=5000,
         )
 
         ai_result = json.loads(response.choices[0].message.content)
 
-        # Merge AI result with rule-based keyword data
-        ai_result['foundKeywords'] = keyword_data['found']
-        ai_result['missingKeywords'] = keyword_data['missing']
-        ai_result['keywordScore'] = keyword_data['score']
+        if keyword_data['found'] or keyword_data['missing']:
+            ai_result['foundKeywords'] = keyword_data['found']
+            ai_result['missingKeywords'] = keyword_data['missing']
+            ai_result['keywordScore'] = keyword_data['score']
 
-        print(f"✅ Analysis complete. ATS Score: {ai_result.get('atsScore')}")
         return ai_result

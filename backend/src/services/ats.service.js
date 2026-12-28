@@ -2,36 +2,31 @@ import { createRequire } from 'module';
 import Groq from 'groq-sdk';
 import fs from 'fs';
 
-// pdf-parse is CommonJS-only; use createRequire for ESM compatibility
-// .default is needed because createRequire wraps the CJS exports object
 const require = createRequire(import.meta.url);
-const pdf = require('pdf-parse').default ?? require('pdf-parse');
+const { PDFParse } = require('pdf-parse');
 
-// Lazy-init: ESM hoists imports before dotenv.config() runs, so we must
-// create the Groq client inside the function (not at module level).
 let _groq;
 const getGroq = () => {
-    if (!_groq) _groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
-    return _groq;
+  if (!_groq) _groq = new Groq({ timeout: 60000, maxRetries: 1, apiKey: process.env.GROQ_API_KEY });
+  return _groq;
 };
 
-// Extract text from PDF
 export const extractTextFromPDF = async (filePath) => {
+  try {
+    const parser = new PDFParse({ data: await fs.promises.readFile(filePath) });
     try {
-        const dataBuffer = fs.readFileSync(filePath);
-        const data = await pdf(dataBuffer);
-        return data.text;
-    } catch (error) {
-        throw new Error(`PDF extraction failed: ${error.message}`);
+      return (await parser.getText()).text;
+    } finally {
+      await parser.destroy();
     }
+  } catch (error) {
+    throw new Error(`PDF extraction failed: ${error.message}`);
+  }
 };
 
-// Analyze resume with Groq AI
 export const analyzeWithAI = async (resumeText, jobRole) => {
-    try {
-        console.log('🤖 Starting AI analysis for role:', jobRole);
-
-        const prompt = `You are an ATS (Applicant Tracking System) expert analyzer. Analyze this resume for the role of ${jobRole}.
+  try {
+    const prompt = `You are an ATS (Applicant Tracking System) expert analyzer. Analyze this resume for the role of ${jobRole}.
 
 RESUME TEXT:
 ${resumeText}
@@ -69,20 +64,17 @@ Be specific to the ${jobRole} role. Include relevant technical keywords, skills,
 
 RESPOND ONLY WITH VALID JSON. NO MARKDOWN CODE BLOCKS, NO EXPLANATIONS, JUST RAW JSON.`;
 
-        const response = await getGroq().chat.completions.create({
-            model: 'llama-3.3-70b-versatile',
-            messages: [{ role: 'user', content: prompt }],
-            response_format: { type: 'json_object' },
-            temperature: 0.7,
-            max_tokens: 2000
-        });
+    const response = await getGroq().chat.completions.create({
+      model: process.env.GROQ_MODEL_NAME || 'openai/gpt-oss-120b',
+      messages: [{ role: 'user', content: prompt }],
+      response_format: { type: 'json_object' },
+      temperature: 0.7,
+      max_tokens: 5000,
+    });
 
-        const analysis = JSON.parse(response.choices[0].message.content);
-        console.log('✅ AI analysis complete. Score:', analysis.atsScore);
-        return analysis;
-
-    } catch (error) {
-        console.error('❌ AI analysis error:', error);
-        throw new Error(`AI analysis failed: ${error.message}`);
-    }
+    const analysis = JSON.parse(response.choices[0].message.content);
+    return analysis;
+  } catch (error) {
+    throw new Error(`AI analysis failed: ${error.message}`);
+  }
 };

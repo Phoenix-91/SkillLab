@@ -7,18 +7,16 @@ class ResumeParser:
         self.llm = get_llm_client(temperature=0.3)
     
     def extract_text(self, pdf_path: str) -> str:
-        """Extract text from PDF"""
         try:
             reader = PdfReader(pdf_path)
             text = ""
             for page in reader.pages:
-                text += page.extract_text()
+                text += (page.extract_text() or "") + "\n"
             return text
         except Exception as e:
             raise Exception(f"Failed to extract PDF text: {str(e)}")
     
     def structure_resume(self, text: str) -> dict:
-        """Structure resume data using LLM"""
         prompt = f"""Extract structured data from this resume. Return ONLY valid JSON with this exact structure:
 {{
   "name": "full name",
@@ -58,7 +56,6 @@ Return ONLY the JSON, no other text."""
             response = self.llm.invoke(prompt)
             content = response.content.strip()
             
-            # Remove markdown code blocks if present
             if content.startswith("```"):
                 content = content.split("```")[1]
                 if content.startswith("json"):
@@ -71,6 +68,7 @@ Return ONLY the JSON, no other text."""
             raise Exception(f"Failed to structure resume: {str(e)}")
     
     def parse(self, pdf_path: str) -> dict:
-        """Parse PDF resume and return structured data"""
         text = self.extract_text(pdf_path)
-        return self.structure_resume(text)
+        if not text.strip():
+            raise ValueError("No readable text")
+        return self.structure_resume(text[:24000])

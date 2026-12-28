@@ -1,5 +1,5 @@
 import express from 'express';
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import connectDB from './config/db.js';
+import mongoose from 'mongoose';
 import resumeRoutes from './routes/resume.routes.js';
 import interviewRoutes from './routes/interview.routes.js';
 import reportRoutes from './routes/report.routes.js';
@@ -15,106 +16,105 @@ import transcriptionRoutes from './routes/transcription.routes.js';
 import ttsRoutes from './routes/tts.routes.js';
 import atsRoutes from './routes/ats.routes.js';
 
-// ES module __dirname equivalent
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Connect to MongoDB
-connectDB();
+await connectDB();
 
-// Create uploads directory if it doesn't exist
 const uploadsDir = path.join(__dirname, '../uploads');
 if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
+  fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
-// Middleware
 app.use(helmet());
-app.use(cors({
+app.use(
+  cors({
     origin: function (origin, callback) {
-        const allowed = [
-            process.env.FRONTEND_URL,
-            'http://localhost:5173',
-            'http://localhost:3000',
-        ].filter(Boolean);
-        // Allow requests with no origin (Postman, mobile apps, curl)
-        if (!origin) return callback(null, true);
-        if (allowed.includes(origin)) {
-            callback(null, true);
-        } else {
-            callback(new Error('Not allowed by CORS'));
-        }
+      const allowed = [
+        process.env.FRONTEND_URL,
+        'http://localhost:5173',
+        'http://localhost:3000',
+      ].filter(Boolean);
+
+      if (!origin) return callback(null, true);
+      if (allowed.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-}));
-app.use(morgan('dev'));
+  }),
+);
+app.use(morgan(':method :status :response-time ms'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Clerk authentication middleware - DISABLED for testing
-// app.use(clerkAuth);
-
-// Routes
+app.use('/api', (req, res, next) => {
+  const ids = [req.body?.sessionId, req.body?.resumeId];
+  if (
+    ids.some(
+      (x) => x !== undefined && (typeof x !== 'string' || !mongoose.isObjectIdOrHexString(x)),
+    )
+  )
+    return res.status(400).json({ message: 'Invalid identifier' });
+  next();
+});
 app.use('/api/resume', resumeRoutes);
-app.use('/api/interviews', interviewRoutes);  // Fixed: plural to match frontend
+app.use('/api/interviews', interviewRoutes);
 app.use('/api/report', reportRoutes);
 app.use('/api/email', emailRoutes);
-app.use('/api', transcriptionRoutes); // Transcription routes
-app.use('/api', ttsRoutes); // Text-to-speech routes (Thalia voice)
-app.use('/api/ats', atsRoutes); // ATS Score Checker routes
+app.use('/api', transcriptionRoutes);
+app.use('/api', ttsRoutes);
+app.use('/api/ats', atsRoutes);
 
-// Rich health check — used by Docker HEALTHCHECK + CI/CD pipeline
 app.get('/api/health', async (req, res) => {
-    let mongoStatus = 'disconnected';
-    let aiStatus = 'unreachable';
+  let mongoStatus = 'disconnected';
+  let aiStatus = 'unreachable';
 
-    try {
-        const mongoose = (await import('./config/db.js')).default;
-        // connectDB exports the mongoose instance via module scope
-        const { connection } = await import('mongoose');
-        await connection.db.admin().ping();
-        mongoStatus = 'connected';
-    } catch (e) { }
+  try {
+    await mongoose.connection.db.admin().ping();
+    mongoStatus = 'connected';
+  } catch (e) {}
 
-    try {
-        const response = await fetch(
-            (process.env.PYTHON_AI_SERVICE_URL || 'http://localhost:8000') + '/health',
-            { signal: AbortSignal.timeout(3000) }
-        );
-        if (response.ok) aiStatus = 'reachable';
-    } catch (e) { }
+  try {
+    const response = await fetch(
+      (process.env.PYTHON_AI_SERVICE_URL || 'http://localhost:8000') + '/health',
+      { signal: AbortSignal.timeout(3000) },
+    );
+    if (response.ok) aiStatus = 'reachable';
+  } catch (e) {}
 
-    res.json({
-        status: 'ok',
-        service: 'nexus-backend',
-        version: '2.1.0',
-        timestamp: new Date().toISOString(),
-        mongo: mongoStatus,
-        aiService: aiStatus,
-    });
+  res.json({
+    status: 'ok',
+    service: 'nexus-backend',
+    version: '2.1.0',
+    timestamp: new Date().toISOString(),
+    mongo: mongoStatus,
+    aiService: aiStatus,
+  });
 });
 
-// Legacy /health alias
 app.get('/health', (req, res) => res.redirect('/api/health'));
 
-// Error handling middleware
 app.use((err, req, res, next) => {
-    console.error(err.stack);
-    res.status(500).json({
-        message: 'Something went wrong!',
-        error: process.env.NODE_ENV === 'development' ? err.message : undefined,
-    });
+  if (res.headersSent) return next(err);
+  const invalid =
+    err.name === 'CastError' ||
+    err.name === 'MulterError' ||
+    err.status === 400 ||
+    /Only PDF|Invalid file/.test(err.message);
+  res
+    .status(invalid ? 400 : 500)
+    .json({ message: invalid ? 'Check file type, size and form fields.' : 'Request failed.' });
 });
 
-// Start server
-app.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT}`);
-    console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
+app.listen(PORT, process.env.HOST, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
+  console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
 });

@@ -1,6 +1,12 @@
 import express from 'express';
 import { requireAuth } from '../middleware/auth.middleware.js';
-import { startInterview, sendMessage, endInterview, getHistory } from '../controllers/interview.controller.js';
+import {
+  startInterview,
+  sendMessage,
+  endInterview,
+  getSession,
+  getHistory,
+} from '../controllers/interview.controller.js';
 
 const router = express.Router();
 
@@ -9,4 +15,5 @@ router.post('/message', requireAuth, sendMessage);
 router.post('/end', requireAuth, endInterview);
 router.get('/history', requireAuth, getHistory);
 
+router.get('/:id', requireAuth, getSession);
 export default router;

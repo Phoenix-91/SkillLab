@@ -2,8 +2,6 @@ from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 
 
-# ── Resume schemas ──────────────────────────────────────────────────────────
-
 class ResumeData(BaseModel):
     name: Optional[str] = None
     email: Optional[str] = None
@@ -15,9 +13,8 @@ class ResumeData(BaseModel):
     summary: Optional[str] = None
 
 
-# ── Interview schemas ───────────────────────────────────────────────────────
-
 class InterviewStartRequest(BaseModel):
+    stateless: bool = False
     resumeData: ResumeData
     jobRole: str
     experienceLevel: str = "mid"
@@ -37,8 +34,6 @@ class NextQuestionResponse(BaseModel):
     question: str
     shouldEnd: bool = False
 
-
-# ── Report schemas ──────────────────────────────────────────────────────────
 
 class QAItem(BaseModel):
     question: str

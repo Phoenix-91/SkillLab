@@ -1,5 +1,6 @@
+import os, secrets
+from fastapi.responses import JSONResponse
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
 from app.routers import resume, interview, report, ats
 
@@ -9,16 +10,19 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # In production, specify exact origins
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
-# Include routers
+
+@app.middleware("http")
+async def service_auth(request, call_next):
+    token = os.getenv("AI_SERVICE_TOKEN")
+    if request.url.path.startswith("/ai/"):
+        if not token and os.getenv("ENVIRONMENT") == "production":
+            return JSONResponse({"detail": "Service authentication unavailable"}, 503)
+        if token and not secrets.compare_digest(request.headers.get("x-service-token", "").encode(), token.encode()):
+            return JSONResponse({"detail": "Unauthorized"}, 401)
+    return await call_next(request)
+
+
 app.include_router(resume.router)
 app.include_router(interview.router)
 app.include_router(report.router)

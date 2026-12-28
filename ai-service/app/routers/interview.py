@@ -1,37 +1,29 @@
 from fastapi import APIRouter, HTTPException
-from app.models.schemas import (
-    InterviewStartRequest, InterviewStartResponse,
-    NextQuestionRequest, NextQuestionResponse
-)
+from fastapi.responses import StreamingResponse
+from app.models.schemas import (InterviewStartRequest, InterviewStartResponse,
+                                NextQuestionRequest, NextQuestionResponse, ReportRequest)
 from app.services.interview_engine import InterviewEngine
 
 router = APIRouter(prefix="/ai/interview", tags=["interview"])
-
 interview_engine = InterviewEngine()
 
+
 @router.post("/start", response_model=InterviewStartResponse)
-async def start_interview(request: InterviewStartRequest):
-    """Start a new interview session"""
-    try:
-        result = interview_engine.start_interview(
-            resume_data=request.resumeData.dict(),
-            job_role=request.jobRole,
-            experience_level=request.experienceLevel
-        )
-        return result
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to start interview: {str(e)}")
+def start_interview(request: InterviewStartRequest):
+    return interview_engine.start_interview(request.resumeData.model_dump(), request.jobRole,
+                                             request.experienceLevel, request.stateless)
+
+
+@router.post("/turn")
+def turn(request: ReportRequest):
+    if not 1 <= len(request.qaHistory) < 15:
+        raise HTTPException(422, "Invalid turn count")
+    return StreamingResponse(interview_engine.stream(request), media_type="text/plain")
+
 
 @router.post("/next-question", response_model=NextQuestionResponse)
-async def next_question(request: NextQuestionRequest):
-    """Get next interview question"""
+def next_question(request: NextQuestionRequest):
     try:
-        result = interview_engine.next_question(
-            session_id=request.sessionId,
-            user_answer=request.userAnswer
-        )
-        return result
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to get next question: {str(e)}")
+        return interview_engine.next_question(request.sessionId, request.userAnswer)
+    except ValueError as error:
+        raise HTTPException(404, "Session not found") from error
