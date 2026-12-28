@@ -1,12 +1,17 @@
 import { useEffect, useRef, Component } from 'react';
 import { Link } from 'react-router-dom';
 import { RotateCw, ArrowRight, UploadCloud, X } from 'lucide-react';
+import { nextTab } from '../utils/pixel';
 import { PixelAvatar } from './PixelAvatar';
+
+export const Wordmark = () => (
+  <span className="wordmark">Skill<span>Lab</span></span>
+);
 
 export const Brand = () => (
   <Link className="brand" to="/">
     <PixelAvatar size={35} />
-    Nexus <span>AI</span>
+    <Wordmark />
   </Link>
 );
 export const Button = ({ to, secondary, className = '', ...props }) => {
@@ -31,10 +36,10 @@ export function Title({ tag, title, mascot, children }) {
     </header>
   );
 }
-export function Empty({ children }) {
+export function Empty({ children, mascot = 'idle' }) {
   return (
     <div className="empty">
-      <PixelAvatar size={54} />
+      <PixelAvatar state={mascot} size={96} />
       <div>{children}</div>
     </div>
   );
@@ -57,9 +62,6 @@ export function Loading() {
   return (
     <div className="loading" role="status">
       <PixelAvatar state="thinking" size={58} /> Loading…
-      <i />
-      <i />
-      <i />
     </div>
   );
 }
@@ -87,11 +89,26 @@ export function Panel({ title, children }) {
     </section>
   );
 }
-export function Tabs({ labels, current, select }) {
+export function Tabs({ labels, current, select, id = 'report', tabRef }) {
   return (
-    <div className="tabs" role="group" aria-label="View">
+    <div className="tabs" role="tablist" aria-label="View" ref={tabRef}>
       {labels.map((label, i) => (
-        <button key={label} aria-pressed={current === i} onClick={() => select(i)}>
+        <button
+          key={label}
+          role="tab"
+          id={id + '-' + i}
+          aria-controls={id + '-panel'}
+          aria-selected={current === i}
+          tabIndex={current === i ? 0 : -1}
+          onClick={() => select(i)}
+          onKeyDown={(e) => {
+            const index = nextTab(i, e.key, labels.length);
+            if (i === index) return;
+            e.preventDefault();
+            select(index);
+            e.currentTarget.parentElement.children[index].focus();
+          }}
+        >
           {label}
         </button>
       ))}
@@ -109,7 +126,7 @@ export function Field({ label, as: Tag = 'input', ...props }) {
 export function Upload({ file, onChange, required = true }) {
   return (
     <label className="upload">
-      <UploadCloud />
+      {file ? <UploadCloud /> : <PixelAvatar state="butterfly" size={72} />}
       {file?.name || 'Choose your résumé'}
       <span>PDF · up to 5 MB</span>
       <input
@@ -118,8 +135,15 @@ export function Upload({ file, onChange, required = true }) {
         required={required}
         onChange={(e) => {
           const item = e.target.files[0];
+          if (!item) return;
           onChange(item);
-          e.target.setCustomValidity(item?.size > 5242880 ? 'Choose a PDF under 5 MB.' : '');
+          e.target.setCustomValidity(
+            item && item.type !== 'application/pdf'
+              ? 'Choose a PDF.'
+              : item?.size > 5242880
+                ? 'Choose a PDF under 5 MB.'
+                : '',
+          );
         }}
       />
     </label>

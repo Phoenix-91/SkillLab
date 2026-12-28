@@ -1,6 +1,9 @@
 import { useAuth } from '@clerk/react';
 import { useCallback, useEffect, useState, useRef } from 'react';
-export const base = (import.meta.env?.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+export const base = (import.meta.env?.VITE_API_URL || 'http://localhost:5000/api').replace(
+  /\/$/,
+  '',
+);
 export async function readTurn(stream, show) {
   let buffer = '',
     text = '',
@@ -109,8 +112,9 @@ export function useDraft(name, initial = '') {
     set(value);
     try {
       sessionStorage.setItem(key, JSON.stringify(value));
+      return true;
     } catch {
-      /* Keep drafts in memory */
+      return false;
     }
   }
   return [draft, update];

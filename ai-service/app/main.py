@@ -5,7 +5,7 @@ from datetime import datetime
 from app.routers import resume, interview, report
 
 app = FastAPI(
-    title="NEXUS.AI - AI Interview Service",
+    title="SkillLab - AI Interview Service",
     description="AI-powered interview preparation service using LangChain and Groq",
     version="1.0.0"
 )
@@ -30,7 +30,7 @@ app.include_router(report.router)
 @app.get("/")
 async def root():
     return {
-        "message": "NEXUS.AI Interview Service",
+        "message": "SkillLab Interview Service",
         "status": "running",
         "version": "1.0.0"
     }

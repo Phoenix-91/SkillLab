@@ -1,9 +1,11 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { Scene, PixelAvatar, MotionToggle } from './components/PixelAvatar';
+import { Menu, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { ClerkProvider, useAuth, SignIn, SignUp, UserButton } from '@clerk/react';
-import { Routes, Route, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Routes, Route, NavLink, Navigate, Outlet, useLocation, matchPath } from 'react-router-dom';
 import { Home, Mic, Settings, Files } from 'lucide-react';
 const key = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
-import { Boundary, Loading, Brand } from './components/UI';
+import { Boundary, Loading, Brand, Button, Title } from './components/UI';
 const pages = import.meta.glob(['./pages/**/*.jsx', '!./pages/Landing.jsx']);
 const routes = [
   ['/dashboard', 'Dashboard', 'Overview', Home],
@@ -33,25 +35,49 @@ function Private() {
         </Boundary>
       </main>
     );
+  return <AppShell key={userId} pathname={pathname} />;
+}
+function AppShell({ pathname }) {
+  const drawer = useRef(null);
+  const navigation = (
+    <nav aria-label="Workspace">
+      {routes
+        .filter((r) => r.label)
+        .map(({ path, label, Icon, load }) => (
+          <NavLink
+            key={path}
+            to={path}
+            onFocus={load}
+            onPointerEnter={load}
+            onClick={() => drawer.current?.close()}
+          >
+            <Icon />
+            {label}
+          </NavLink>
+        ))}
+    </nav>
+  );
   return (
-    <div key={userId} className="workspace">
+    <div className="workspace">
       <header className="top">
+        <button
+          className="drawer-toggle"
+          aria-label="Open navigation"
+          onClick={() => drawer.current.showModal()}
+        >
+          <Menu />
+        </button>
         <Brand />
-        <div className="row">
-          <UserButton />
-        </div>
+        <MotionToggle />
+        <UserButton />
       </header>
-
-      <nav aria-label="Workspace">
-        {routes
-          .filter((r) => r.label)
-          .map(({ path, label, Icon, load }) => (
-            <NavLink key={path} to={path} onFocus={load} onPointerEnter={load}>
-              <Icon />
-              {label}
-            </NavLink>
-          ))}
-      </nav>
+      <aside>{navigation}</aside>
+      <dialog ref={drawer} className="drawer" aria-label="Navigation">
+        <button aria-label="Close navigation" onClick={() => drawer.current.close()}>
+          <X />
+        </button>
+        {navigation}
+      </dialog>
       <main key={pathname}>
         <Boundary>
           <Suspense fallback={<Loading />}>
@@ -62,6 +88,21 @@ function Private() {
     </div>
   );
 }
+function AuthScene({ signup = false, children }) {
+  return (
+    <main className={'auth ' + (signup ? 'signup' : '')}>
+      <Scene name={signup ? 'windmill' : 'lanterns'} priority />
+      <header className="top">
+        <Brand />
+        <MotionToggle />
+      </header>
+      <div className="auth-content">
+        <PixelAvatar state="wave" size={88} />
+        {children}
+      </div>
+    </main>
+  );
+}
 export default function App() {
   return key ? (
     <ClerkProvider
@@ -69,23 +110,40 @@ export default function App() {
       signInFallbackRedirectUrl="/dashboard"
       signUpFallbackRedirectUrl="/dashboard"
       afterSignOutUrl="/"
+      localization={{
+        signIn: { start: { title: 'Welcome back', subtitle: 'Sign in to continue your practice' } },
+        signUp: { start: { title: 'Create your account', subtitle: 'Start practicing with Nova' } },
+      }}
       appearance={{
         elements: {
-          socialButtonsBlockButton: { color: '#F8FAFC', background: '#192235' },
-          socialButtonsBlockButtonText: { color: '#F8FAFC' },
-          footerActionLink: { color: '#79d5ff' },
-          formButtonPrimary: { color: '#090D18', background: '#ffda35' },
-          cardBox: { maxWidth: '100%' },
+          headerTitle: {
+            fontFamily: 'Pixelify Sans, monospace',
+            fontSize: '28px',
+            lineHeight: '1.1',
+          },
+          socialButtonsBlockButton: { color: '#F5FAFF', background: '#173554', minHeight: '44px' },
+          socialButtonsBlockButtonText: { color: '#F5FAFF' },
+          footerActionLink: { color: '#62DEFF' },
+          formButtonPrimary: {
+            color: '#091528',
+            background: '#FFDA4D',
+            minHeight: '44px',
+            boxShadow: '0 4px #AE6818',
+          },
+          formFieldInput: { minHeight: '44px', fontSize: '16px' },
+          userButtonTrigger: { minWidth: '44px', minHeight: '44px' },
+          cardBox: { maxWidth: '100%', border: '2px solid #315778', boxShadow: '0 5px #091528' },
         },
         variables: {
-          colorBackground: '#111827',
-          colorPrimary: '#38bdf8',
-          colorForeground: '#F8FAFC',
-          colorMutedForeground: '#bfcade',
-          colorInput: '#090D18',
-          colorInputForeground: '#F8FAFC',
-          borderRadius: '12px',
-          fontFamily: 'Inter Variable, sans-serif',
+          colorBackground: '#102541',
+          colorPrimary: '#62DEFF',
+          colorForeground: '#F5FAFF',
+          colorMutedForeground: '#B4C9DA',
+          colorInput: '#091528',
+          colorInputForeground: '#F5FAFF',
+          colorDanger: '#FF747D',
+          borderRadius: '4px',
+          fontFamily: 'Geist Variable, sans-serif',
         },
       }}
     >
@@ -100,8 +158,17 @@ function AuthenticatedRoutes() {
   const { pathname, search } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
-    document.title =
-      (routes.find((r) => r.path === pathname)?.label || 'Interview practice') + ' · Nexus AI';
+    const homeTitle = document.title;
+    const title = routes.find((route) => route.path === pathname)?.label ||
+      (matchPath('/interview/:sessionId', pathname) ? 'Live interview'
+        : matchPath('/report/:sessionId', pathname) ? 'Interview feedback'
+        : matchPath('/sign-in/*', pathname) ? 'Sign in'
+        : matchPath('/sign-up/*', pathname) ? 'Sign up'
+        : 'Page not found');
+    document.title = title + ' · SkillLab';
+    return () => {
+      document.title = homeTitle;
+    };
   }, [pathname]);
   if (userId && ['/sign-in', '/sign-up'].includes(pathname))
     return (
@@ -120,19 +187,17 @@ function AuthenticatedRoutes() {
         <Route
           path="/sign-in/*"
           element={
-            <div className="auth">
-              <Brand />
+            <AuthScene>
               <SignIn fallback={<Loading />} routing="path" path="/sign-in" signUpUrl="/sign-up" />
-            </div>
+            </AuthScene>
           }
         />
         <Route
           path="/sign-up/*"
           element={
-            <div className="auth">
-              <Brand />
+            <AuthScene signup>
               <SignUp fallback={<Loading />} routing="path" path="/sign-up" signInUrl="/sign-in" />
-            </div>
+            </AuthScene>
           }
         />
         <Route element={<Private />}>
@@ -140,7 +205,17 @@ function AuthenticatedRoutes() {
             <Route key={path} path={path} element={<Page />} />
           ))}
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+          path="*"
+          element={
+            <main className="not-found">
+              <PixelAvatar state="sleepy" size={144} />
+              <Title tag="404" title="Page not found" />
+              <Button to="/">Return home</Button>
+              <MotionToggle />
+            </main>
+          }
+        />
       </Routes>
     </Boundary>
   );

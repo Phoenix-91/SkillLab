@@ -1,21 +1,26 @@
-# NEXUS.AI - Quick Start Guide
+# SkillLab - Quick Start Guide
 
 ## 🚀 Getting Started
 
 ### Step 1: Install Dependencies
 
+Run these commands from the repository root.
+
 ```powershell
 # Frontend
-cd "c:\Users\sarth\OneDrive\Documents\Desktop\2nd Major\nexus-ai\frontend"
+cd .\frontend
 npm install
+cd ..
 
 # Backend
-cd "c:\Users\sarth\OneDrive\Documents\Desktop\2nd Major\nexus-ai\backend"
+cd .\backend
 npm install
+cd ..
 
 # AI Service
-cd "c:\Users\sarth\OneDrive\Documents\Desktop\2nd Major\nexus-ai\ai-service"
+cd .\ai-service
 pip install -r requirements.txt
+cd ..
 ```
 
 ### Step 2: Configure Environment Variables
@@ -58,23 +63,23 @@ GROQ_API_KEY=<your_groq_api_key>
 
 ### Step 3: Start All Services
 
-Open **3 separate terminals**:
+Open **3 separate terminals** at the repository root.
 
 **Terminal 1 - AI Service (Python)**
 ```powershell
-cd "c:\Users\sarth\OneDrive\Documents\Desktop\2nd Major\nexus-ai\ai-service"
+cd .\ai-service
 uvicorn app.main:app --reload --port 8000
 ```
 
 **Terminal 2 - Backend (Node.js)**
 ```powershell
-cd "c:\Users\sarth\OneDrive\Documents\Desktop\2nd Major\nexus-ai\backend"
+cd .\backend
 npm run dev
 ```
 
 **Terminal 3 - Frontend (React)**
 ```powershell
-cd "c:\Users\sarth\OneDrive\Documents\Desktop\2nd Major\nexus-ai\frontend"
+cd .\frontend
 npm run dev
 ```
 
@@ -148,4 +153,4 @@ All services running correctly when you see:
 3. Follow the 30-day action plan
 4. Track your progress over time
 
-Enjoy using NEXUS.AI! 🚀
+Enjoy using SkillLab! 🚀

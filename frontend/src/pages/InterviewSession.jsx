@@ -1,3 +1,4 @@
+import { PixelIcon } from '../components/PixelIcon';
 import { preloadAvatars } from '../components/PixelAvatar';
 import { useEffect, useState, useRef } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -7,8 +8,7 @@ import { useCamera } from '../hooks/useCamera';
 import { useVoice } from '../hooks/useVoice';
 import { Participants, RoomStatus, IconControl } from '../components/RoomMedia';
 import { Transcript } from '../components/Transcript';
-import { Resource, Confirm } from '../components/UI';
-import '@fontsource-variable/geist/index.css';
+import { Resource, Confirm, Wordmark } from '../components/UI';
 import './room.css';
 
 function Room({ session, reload }) {
@@ -17,6 +17,10 @@ function Room({ session, reload }) {
     const view = window.visualViewport;
     if (!view) return;
     const resize = () => {
+      room.current?.classList.toggle(
+        'keyboard',
+        view.height < window.innerHeight * 0.77 && view.scale === 1,
+      );
       room.current?.style.setProperty('--visible-height', view.height + 'px');
     };
     resize();
@@ -46,11 +50,13 @@ function Room({ session, reload }) {
     [saving, save] = useState(false),
     [collapsed, collapse] = useState(false);
   const request = useRef(null);
+  const ending = useRef(false);
+  const [retryEnd, setRetryEnd] = useState(null);
   const busy = saving ? 'Saving' : pending ? 'Thinking' : '';
   const audio = useVoice({
     id: _id,
     question: history.at(-1).question,
-    auto: (voice || handsFree) && !saving,
+    auto: (voice || handsFree) && !saving && !retryEnd,
     handsFree: handsFree && !dialog,
     onTranscript: (text) => {
       const combined = (answer + ' ' + text).trim();
@@ -60,7 +66,28 @@ function Room({ session, reload }) {
   });
   useEffect(() => {
     if (audio.state !== 'idle' || busy) greet(false);
-  }, [audio.state, busy]);
+    else if (greeting) {
+      const timer = setTimeout(() => greet(false), 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [audio.state, busy, greeting]);
+  useEffect(() => {
+    const confirmExit = (event) => {
+      if (
+        ending.current ||
+        request.current ||
+        answer ||
+        audio.state !== 'idle' ||
+        camera.state === 'on'
+      ) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    };
+    window.addEventListener('beforeunload', confirmExit);
+    return () => window.removeEventListener('beforeunload', confirmExit);
+  }, [answer, audio.state, camera.state]);
+  useEffect(() => () => request.current?.abort(), []);
   const locked = !!busy || ['recording', 'requesting', 'transcribing'].includes(audio.state);
   const mic = () => {
     if (!busy && audio.state !== 'transcribing') {
@@ -70,7 +97,8 @@ function Room({ session, reload }) {
   };
   useEffect(() => {
     function shortcut(e) {
-      if (dialog || saving || e.repeat || !e.altKey || e.ctrlKey || e.metaKey) return;
+      if (dialog || saving || ending.current || e.repeat || !e.altKey || e.ctrlKey || e.metaKey)
+        return;
       if (!['KeyM', 'KeyC'].includes(e.code)) return;
       e.preventDefault();
       if (e.code === 'KeyM') mic();
@@ -80,7 +108,8 @@ function Room({ session, reload }) {
     return () => window.removeEventListener('keydown', shortcut);
   });
   async function send(text) {
-    if (!text || request.current || saving) return;
+    if (!text || request.current || ending.current) return;
+    setRetryEnd(null);
     if (text.length > 6000) {
       fail('Shorten your answer to 6,000 characters.');
       return;
@@ -104,7 +133,7 @@ function Room({ session, reload }) {
             if (first) {
               first = false;
               requestAnimationFrame(() =>
-                performance.measure('Nexus first response frame', { start }),
+                performance.measure('SkillLab first response frame', { start }),
               );
             }
           },
@@ -114,7 +143,7 @@ function Room({ session, reload }) {
       write('');
       if (result.shouldEnd) {
         camera.stop();
-        go('/report/' + _id, { replace: true });
+        go('/report/' + _id, { replace: true, state: { completed: true } });
         return;
       }
       update([
@@ -139,6 +168,9 @@ function Room({ session, reload }) {
     ask('end');
   }
   async function finish() {
+    if (ending.current) return;
+    ending.current = true;
+    const finalAnswer = pending?.text ?? retryEnd?.answer;
     ask('');
     request.current?.abort();
     request.current = null;
@@ -153,11 +185,16 @@ function Room({ session, reload }) {
       const data = await api('/interviews/end', {
         sessionId: _id,
         questionNumber: count,
-        userAnswer: pending?.text,
+        userAnswer: finalAnswer,
       });
       write('');
-      go('/report/' + _id, { replace: true, state: { empty: data.answered === false } });
+      go('/report/' + _id, {
+        replace: true,
+        state: { completed: true, empty: data.answered === false },
+      });
     } catch (e) {
+      ending.current = false;
+      setRetryEnd({ answer: finalAnswer });
       fail(e.message);
       save(false);
     }
@@ -167,11 +204,18 @@ function Room({ session, reload }) {
     audio.clear();
     fail('');
   };
+  useEffect(() => {
+    if (error || audio.error || camera.error) collapse(false);
+  }, [error, audio.error, camera.error]);
   const message = error || audio.error || camera.error;
   const notice = message ? (
     <div className="room-alert" role="alert">
       {message}
-      {error && <button onClick={reload}>Reload</button>}
+      {retryEnd && error ? (
+        <button onClick={finish}>Retry save</button>
+      ) : (
+        error && <button onClick={reload}>Reload</button>
+      )}
       <IconControl label="Dismiss error" onClick={clear}>
         <X />
       </IconControl>
@@ -181,9 +225,9 @@ function Room({ session, reload }) {
     <div ref={room} className={'call-room' + (collapsed ? ' folded' : '')}>
       <header className="room-top">
         <div>
-          <img src="/nova.svg" alt="" width="30" height="30" />
-          <strong>Nexus AI</strong>
-          <span>{jobRole}</span>
+          <PixelIcon name="star" />
+          <strong><Wordmark /></strong>
+          <span title={jobRole}>{jobRole}</span>
         </div>
         <RoomStatus startedAt={session.startedAt || session.createdAt} />
       </header>
@@ -207,7 +251,7 @@ function Room({ session, reload }) {
           />
           <button className="end-call" disabled={saving} onClick={openEnd}>
             <PhoneOff />
-            {saving ? 'Saving…' : 'End Call'}
+            {saving ? 'Saving…' : 'End Interview'}
           </button>
         </div>
       </div>
@@ -215,11 +259,11 @@ function Room({ session, reload }) {
         <Confirm
           className="end-dialog"
           title="End this interview?"
-          action="End Call"
+          action="End Interview"
           close={() => ask('')}
           confirm={finish}
         >
-          {pending
+          {pending || retryEnd?.answer
             ? 'Your submitted response will be saved.'
             : count > 1
               ? 'Submitted answers will be saved for feedback.'

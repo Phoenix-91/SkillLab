@@ -144,6 +144,11 @@ test(
     const stored = (await call(getSession, {}, owner, { id: sessionId })).body;
     assert.equal(stored.qaHistory.filter((q) => q.answer).length, count);
     await call(endInterview, { sessionId });
+    const summary = (await call(getHistory)).body.find(
+      (row) => String(row._id) === String(sessionId),
+    );
+    assert.equal(summary.reportStatus, 'not_requested');
+    assert.equal(summary.answeredCount, count);
     const [first, second] = await Promise.all(
       [1, 2].map(() => call(getReport, {}, owner, { sessionId })),
     );
@@ -158,6 +163,8 @@ test(
       );
       if (i) times.push(performance.now() - start);
       assert.equal(history.report.overallScore, first.body.overallScore);
+      assert.equal(history.answeredCount, count);
+      assert.equal(history.reportStatus, 'available');
       assert.ok(!history.qaHistory);
     }
     t.diagnostic('history controller median ms ' + times.sort((a, b) => a - b)[9]);

@@ -1,10 +1,10 @@
-import { PixelAvatar } from './PixelAvatar';
+import { PixelIcon } from './PixelIcon';
+import { novaState } from '../utils/pixel';
+import { PixelAvatar, Scene, MotionToggle } from './PixelAvatar';
 import { useEffect, useState } from 'react';
 import {
   Mic,
   MicOff,
-  Video,
-  VideoOff,
   Volume2,
   VolumeX,
   Radio,
@@ -46,11 +46,15 @@ export function RoomStatus({ startedAt }) {
       controller?.abort();
       status(false);
     };
-    check();
+    let mounted = true;
+    queueMicrotask(() => {
+      if (mounted) check();
+    });
     const timer = setInterval(check, 30000);
     window.addEventListener('online', check);
     window.addEventListener('offline', disconnect);
     return () => {
+      mounted = false;
       controller?.abort();
       clearInterval(timer);
       clearInterval(tick);
@@ -71,6 +75,7 @@ export function RoomStatus({ startedAt }) {
         {online ? <Signal /> : <SignalZero />}
         {online === null ? 'Checking' : online ? 'Connected' : 'Offline'}
       </span>
+      <MotionToggle />
       <time title="Interview duration">
         <Clock3 />
         {time}
@@ -106,17 +111,22 @@ export function Participants({
   const { user } = useUser();
   const recording = audio.state === 'recording';
   const playing = ['playing', 'loading'].includes(audio.state);
-  let state = greeting ? 'wave' : 'idle';
-  if (busy || audio.state === 'loading' || audio.state === 'transcribing') state = 'thinking';
-  else if (audio.state === 'playing') state = 'speaking';
-  else if (recording && audio.speaking) state = 'listening';
-  const [broken, setBroken] = useState(false);
+  const state = novaState(audio, busy, greeting);
+  const label = {
+    idle: 'Waiting',
+    wave: 'Introduction',
+    listening: 'Listening',
+    thinking: 'Thinking',
+    speaking: 'Speaking',
+  }[state];
   return (
     <section className="participants" aria-label="Participants">
       <article className="participant interviewer" data-state={state}>
+        {/* Keep scenery confined to the introduction, away from the active call. */}
+        {state === 'wave' && <Scene name="observatory" className="room-scene" />}
         <span className="ai-state" role="status">
           <i />
-          {state === 'wave' ? 'Greeting' : state}
+          {busy === 'Saving' ? 'Saving' : label}
         </span>
         <div className="room-buttons ai-buttons">
           <IconControl
@@ -140,11 +150,10 @@ export function Participants({
         </div>
         <div className="robot-stage">
           <canvas ref={audio.canvas} width="520" height="520" aria-hidden="true" />
-          <PixelAvatar live state={state} size="60%" />
+          <PixelAvatar live state={state} size="72%" />
         </div>
         <div className="participant-label">
-          <img width="23" height="23" src="/nova.svg" alt="" />
-          AI Interviewer
+          <strong>Nova</strong> <span>AI interviewer</span>
         </div>
       </article>
       <article
@@ -159,17 +168,18 @@ export function Participants({
           aria-label="Mirrored camera preview"
         />
         {camera.state !== 'on' && (
-          <div ref={audio.meter} className="profile-image">
-            {user?.imageUrl && !broken ? (
-              <img src={user.imageUrl} alt="" onError={() => setBroken(true)} />
-            ) : (
-              <span>{(user?.firstName || user?.username || 'You')[0].toUpperCase()}</span>
-            )}
+          <div className="profile-image">
+            <PixelIcon name="user" />
           </div>
         )}
+        <span ref={audio.meter} className="mic-level" hidden={!recording} aria-hidden="true">
+          <i />
+        </span>
         <div className="participant-label">
           {recording ? <Mic /> : <MicOff />}
-          <span>{user?.fullName || user?.firstName || user?.username || 'Candidate'} (You)</span>
+          <span title={user?.fullName}>
+            {user?.fullName || user?.firstName || user?.username || 'Candidate'} (You)
+          </span>
         </div>
         <div className="room-buttons device-buttons">
           <IconControl
@@ -185,7 +195,7 @@ export function Participants({
             disabled={!!busy || audio.state === 'transcribing'}
             onClick={mic}
           >
-            {recording ? <Mic /> : <MicOff />}
+            <PixelIcon name="mic" off={!recording} />
           </IconControl>
           <IconControl
             shortcut="Alt+C"
@@ -200,7 +210,7 @@ export function Participants({
             disabled={busy === 'Saving'}
             onClick={camera.toggle}
           >
-            {camera.state === 'on' ? <Video /> : <VideoOff />}
+            <PixelIcon name="camera" off={camera.state !== 'on'} />
           </IconControl>
           <IconControl
             label={handsFree ? 'Disable hands-free mode' : 'Enable hands-free mode'}

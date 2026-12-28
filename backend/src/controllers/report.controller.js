@@ -4,6 +4,16 @@ import Resume from '../models/Resume.model.js';
 import { aiService } from '../services/aiService.js';
 
 const pending = new Map();
+// Short-lived diagnostics only. The saved report remains authoritative.
+const failures = new Map();
+export function reportStatus(userId, row) {
+  if (row.report) return 'available';
+  if (row.status !== 'completed' || !row.answeredCount) return 'missing';
+  const key = userId + ':' + row._id;
+  if (pending.has(key)) return 'pending';
+  if (failures.get(key) > Date.now()) return 'failed';
+  return 'not_requested';
+}
 async function load(sessionId, userId) {
   const session = await Session.findOne({ _id: sessionId, userId }).lean();
   if (!session) return null;
@@ -39,10 +49,13 @@ export async function getReport(req, res) {
         load(sessionId, req.userId).finally(() => pending.delete(key)),
       );
     const result = await pending.get(key);
+    failures.delete(key);
     if (!result)
       return res.status(404).json({ message: 'No completed interview with answers found.' });
     res.json(result);
   } catch {
+    if (failures.size >= 500) failures.delete(failures.keys().next().value);
+    failures.set(key, Date.now() + 900000);
     res.status(502).json({ message: 'Feedback unavailable. Your answers are saved. Try again.' });
   }
 }

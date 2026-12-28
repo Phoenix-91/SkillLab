@@ -57,7 +57,7 @@ export default function Setup() {
         <form onSubmit={submit}>
           <fieldset disabled={!!busy}>
             <Field
-              label="Target role"
+              label="01 / Target role"
               list="roles"
               required
               maxLength={120}
@@ -71,7 +71,7 @@ export default function Setup() {
               ))}
             </datalist>
             <Field
-              label="Experience level"
+              label="02 / Experience level"
               as="select"
               value={form.experienceLevel}
               onChange={change('experienceLevel')}
@@ -82,10 +82,11 @@ export default function Setup() {
                 </option>
               ))}
             </Field>
+            <small>03 / Résumé</small>
             <Failure {...resumes} />
             {(resumes.data?.length > 0 || form.resumeId) && (
               <Field
-                label="Résumé"
+                label="Saved PDF"
                 as="select"
                 value={form.resumeId}
                 onChange={(e) => {
@@ -105,9 +106,28 @@ export default function Setup() {
               </Field>
             )}
             {!form.resumeId && <Upload file={file} onChange={pick} />}
+            {file && (
+              <Button
+                type="button"
+                secondary
+                onClick={(e) => {
+                  const input = e.currentTarget.form.querySelector('input[type=file]');
+                  input.value = '';
+                  input.setCustomValidity('');
+                  pick(null);
+                }}
+              >
+                Remove PDF
+              </Button>
+            )}
+            <div className="device-note">
+              <small>04 / Devices</small>
+              <p>Camera and microphone start off. Enable them in the room or type your answers.</p>
+            </div>
             <Failure error={error} />
+            {busy && <progress aria-label={busy} />}
             <Button>
-              {busy || 'Begin interview'}
+              {busy || (error ? 'Retry' : 'Begin interview')}
               <ArrowRight />
             </Button>
           </fieldset>

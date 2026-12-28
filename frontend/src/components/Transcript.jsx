@@ -1,5 +1,7 @@
+import { PixelIcon } from './PixelIcon';
+import { PixelAvatar, usePaused } from './PixelAvatar';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ChevronDown, ChevronUp, Send, MessagesSquare } from 'lucide-react';
+import { ArrowDown, ChevronDown, ChevronUp } from 'lucide-react';
 import { IconControl } from './RoomMedia';
 import { QUESTION_COUNT } from '../utils/constants';
 
@@ -8,7 +10,8 @@ function Line({ candidate, time, children, live }) {
   return (
     <div className={'turn ' + (candidate ? 'human' : 'machine')}>
       <div>
-        <b>{candidate ? 'You' : 'AI Interviewer'}</b>
+        {candidate ? <PixelIcon name="user" /> : <PixelAvatar size={28} freeze />}
+        <b>{candidate ? 'You' : 'Nova'}</b>
         {stamp && (
           <time dateTime={stamp.toISOString()}>
             {stamp.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
@@ -35,29 +38,35 @@ export function Transcript({
   toggle,
   notice,
 }) {
+  const paused = usePaused();
   const box = useRef(null),
     following = useRef(true),
     field = useRef(null);
+  const initialized = useRef(false);
+  const scrolling = useRef(false);
+  const previousTop = useRef(0);
   const [away, setAway] = useState(false);
   const [arrival, setArrival] = useState(null);
-  const latest = () => {
+  function latest(smooth) {
     const el = box.current;
+    previousTop.current = el.scrollTop;
+    scrolling.current = smooth && el.scrollHeight - el.clientHeight > el.scrollTop + 1;
     el.scrollTo({
       top: el.scrollHeight,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      behavior: !smooth ? 'instant' : 'smooth',
     });
     following.current = true;
     setAway(false);
-  };
+  }
+  const hasNotice = !!notice;
   useEffect(() => {
     if (!partial && !caption) setArrival(null);
     else setArrival((t) => t || new Date());
-    if (following.current) {
-      const el = box.current;
-      if (partial || caption) el.scrollTop = el.scrollHeight;
-      else latest();
+    if (following.current && box.current.clientHeight) {
+      latest(initialized.current && !paused && !partial && !caption);
+      initialized.current = true;
     }
-  }, [history, pending, partial, caption, collapsed, notice]);
+  }, [history, pending, partial, caption, collapsed, paused, hasNotice]);
   useEffect(() => {
     const input = field.current;
     input.style.height = 'auto';
@@ -67,7 +76,7 @@ export function Transcript({
     <section className="transcript">
       <header>
         <h1>
-          <MessagesSquare />
+          <PixelIcon name="chat" />
           Live Transcript
         </h1>
         <span>
@@ -89,9 +98,23 @@ export function Transcript({
           aria-label="Interview conversation"
           tabIndex={0}
           ref={box}
+          onWheel={(e) => {
+            if (e.deltaY < 0) scrolling.current = following.current = false;
+          }}
+          onPointerDown={() => {
+            scrolling.current = false;
+          }}
+          onKeyDown={() => {
+            scrolling.current = false;
+          }}
           onScroll={(e) => {
             const el = e.currentTarget;
-            following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 45;
+            const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+            const upward = el.scrollTop < previousTop.current;
+            previousTop.current = el.scrollTop;
+            if (!upward && scrolling.current && distance > 1) return;
+            scrolling.current = false;
+            following.current = distance < 45;
             setAway(!following.current);
           }}
         >
@@ -115,6 +138,7 @@ export function Transcript({
               {pending.text}
             </Line>
           )}
+          {pending && !partial && <p role="status">Nova is thinking...</p>}
           {partial && (
             <Line time={arrival} live>
               {partial}
@@ -122,7 +146,7 @@ export function Transcript({
           )}
         </div>
         {away && (
-          <button className="latest" onClick={latest}>
+          <button className="latest" onClick={() => latest(!paused)}>
             <ArrowDown />
             Latest
           </button>
@@ -153,7 +177,7 @@ export function Transcript({
           }}
         />
         <IconControl label="Send response" type="submit" disabled={locked || !answer.trim()}>
-          <Send />
+          <PixelIcon name="send" />
         </IconControl>
       </form>
     </section>

@@ -1,6 +1,6 @@
 <div align="center">
 
-# NEXUS.AI
+# SkillLab
 
 ### AI-Powered Interview Preparation Platform
 
@@ -8,7 +8,7 @@
 ![Status](https://img.shields.io/badge/Status-Production-22c55e?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)
 
-A full-stack AI interview simulator with real-time voice conversation, resume-aware questions, and personalized feedback.
+Practice with Nova, SkillLab’s AI interviewer. Answer questions tailored to your résumé by voice or text, then review personalized feedback.
 
 [Features](#features) · [Architecture](#architecture) · [Quick Start](#quick-start) · [API Reference](#api-reference) · [Contributing](#contributing)
 
@@ -30,29 +30,11 @@ A full-stack AI interview simulator with real-time voice conversation, resume-aw
 
 ---
 
-## Screenshots
-
-### Landing Page
-
-<p align="center">
-  <img src="./screenshots/LandingPage.png" width="800" />
-</p>
-
----
-
-### Interview Interface
-
-<p align="center">
-  <img src="./screenshots/InterviewInterface.png" width="800" />
-</p>
-
----
-
 ## Architecture
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│                    NEXUS.AI Platform                     │
+│                    SkillLab Platform                     │
 ├────────────────┬───────────────────┬─────────────────────┤
 │   Frontend     │     Backend       │    AI Service        │
 │   React 18     │   Node.js 20      │   Python / FastAPI   │
@@ -82,7 +64,7 @@ User (Browser) ──► Frontend (React)
 ## Project Structure
 
 ```
-nexus-ai/
+skilllab/
 ├── frontend/                    # React + Vite SPA
 │   └── src/
 │       ├── components/
@@ -152,8 +134,8 @@ nexus-ai/
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Phoenix-91/Nexus_AI.git
-cd Nexus_AI
+git clone https://github.com/Phoenix-91/Nexus_AI.git skilllab
+cd skilllab
 ```
 
 ### 2. Install Dependencies

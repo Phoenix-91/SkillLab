@@ -54,6 +54,7 @@ function monitor(context, source, element, onLevel) {
 export function useVoice({ id, question, auto, handsFree, onTranscript }) {
   const api = useApi(),
     { getToken } = useAuth();
+  const playbackCache = useRef(null);
   const canvas = useRef(null),
     meter = useRef(null),
     current = useRef(null),
@@ -88,12 +89,12 @@ export function useVoice({ id, question, auto, handsFree, onTranscript }) {
     try {
       context = new AudioContext();
       context.resume().catch(() => {});
-      const blob = await api(
-        '/speak',
-        { text: question },
-        { blob: true, signal: job.abort.signal },
-      );
+      const blob =
+        playbackCache.current?.question === question
+          ? playbackCache.current.blob
+          : await api('/speak', { text: question }, { blob: true, signal: job.abort.signal });
       if (current.current !== job) return;
+      playbackCache.current = { question, blob };
       url = URL.createObjectURL(blob);
       sound = new Audio(url);
       const source = context.createMediaElementSource(sound);
@@ -122,6 +123,7 @@ export function useVoice({ id, question, auto, handsFree, onTranscript }) {
       };
       sound.onerror = () => {
         if (current.current === job) {
+          playbackCache.current = null;
           stop();
           fail('Audio unavailable. Press Play to retry.');
         }

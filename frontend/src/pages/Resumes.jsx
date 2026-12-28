@@ -31,7 +31,7 @@ export default function Resumes() {
               ))}
             </Panel>
           ) : (
-            <Empty>Upload a résumé when you start your first interview.</Empty>
+            <Empty mascot="butterfly">Upload a résumé when you start your first interview.</Empty>
           )
         }
       </Resource>

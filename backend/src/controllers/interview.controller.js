@@ -1,3 +1,4 @@
+import { reportStatus } from './report.controller.js';
 import Session from '../models/InterviewSession.model.js';
 import Resume from '../models/Resume.model.js';
 import Report from '../models/Report.model.js';
@@ -165,6 +166,15 @@ export async function getHistory(req, res, next) {
           experienceLevel: 1,
           jobRole: 1,
           endedAt: 1,
+          answeredCount: {
+            $size: {
+              $filter: {
+                input: { $ifNull: ['$qaHistory', []] },
+                as: 'turn',
+                cond: { $ne: [{ $trim: { input: { $ifNull: ['$$turn.answer', ''] } } }, ''] },
+              },
+            },
+          },
         },
       },
       {
@@ -178,7 +188,7 @@ export async function getHistory(req, res, next) {
       },
       { $set: { report: { $first: '$report' } } },
     ]);
-    res.json(rows);
+    res.json(rows.map((row) => ({ ...row, reportStatus: reportStatus(req.userId, row) })));
   } catch (e) {
     next(e);
   }

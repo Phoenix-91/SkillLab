@@ -1,4 +1,4 @@
-name: NEXUS.AI — Deploy Pipeline
+name: SkillLab — Deploy Pipeline
 
 on:
   push:
@@ -178,4 +178,4 @@ jobs:
           echo "✅ AI Service is healthy"
 
       - name: All services live
-        run: echo "🚀 NEXUS.AI fully deployed and healthy!"
+        run: echo "🚀 SkillLab fully deployed and healthy!"
