@@ -8,7 +8,7 @@
 ![Status](https://img.shields.io/badge/Status-Production-22c55e?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)
 
-A full-stack AI interview simulator with real-time voice conversation, resume-aware questioning, ATS analysis, and a glassmorphism UI.
+A full-stack AI interview simulator with real-time voice conversation, resume-aware questions, and personalized feedback.
 
 [Features](#features) · [Architecture](#architecture) · [Quick Start](#quick-start) · [API Reference](#api-reference) · [Contributing](#contributing)
 
@@ -25,7 +25,6 @@ A full-stack AI interview simulator with real-time voice conversation, resume-aw
 | **Multi-LLM Backend** | Supports Groq (Llama 3.3), Claude, and Gemini models |
 | **Smart Analytics** | Scores across Technical, Communication, and Problem-Solving dimensions |
 | **30-Day Action Plan** | Auto-generated personalized improvement roadmap |
-| **ATS Score Checker** | Upload a resume, select a job role, and receive an AI-powered ATS score with keyword gap analysis and improvement tips |
 | **Secure Authentication** | Clerk-powered auth with JWT token verification on all protected routes |
 | **Auto-Flow Interview** | Silence detection triggers auto-stop and auto-transcription — no manual controls needed |
 
@@ -45,14 +44,6 @@ A full-stack AI interview simulator with real-time voice conversation, resume-aw
 
 <p align="center">
   <img src="./screenshots/InterviewInterface.png" width="800" />
-</p>
-
----
-
-### ATS Checker Report
-
-<p align="center">
-  <img src="./screenshots/EmailAutomationPage.png" width="800" />
 </p>
 
 ---
@@ -83,8 +74,7 @@ User (Browser) ──► Frontend (React)
                         ├──► Backend /api/resume     ──► MongoDB
                         ├──► Backend /api/interview  ──► AI Service (FastAPI)
                         ├──► Backend /api/transcribe ──► Deepgram STT
-                        ├──► Backend /api/speak      ──► Deepgram TTS
-                        └──► Backend /api/ats        ──► AI Service /ai/analyze-ats
+                        └──► Backend /api/speak      ──► Deepgram TTS
 ```
 
 ---
@@ -109,9 +99,8 @@ nexus-ai/
 │       │   ├── InterviewSetup.jsx
 │       │   ├── InterviewSession.jsx
 │       │   ├── Report.jsx
-│       │   └── ATSChecker/
-│       │       ├── Upload.jsx
-│       │       └── Report.jsx
+│       │   ├── Resumes.jsx
+│       │   └── Settings.jsx
 │       ├── services/            # Axios API clients
 │       ├── store/               # Zustand global state
 │       └── utils/
@@ -124,21 +113,18 @@ nexus-ai/
 │       ├── middleware/          # Clerk auth, Multer upload
 │       └── services/
 │           ├── deepgramService.js
-│           ├── aiService.js     # FastAPI bridge
-│           └── ats.service.js
+│           └── aiService.js     # FastAPI bridge
 │
 ├── ai-service/                  # Python FastAPI AI Engine
 │   └── app/
 │       ├── routers/
 │       │   ├── interview.py
 │       │   ├── resume.py
-│       │   ├── report.py
-│       │   └── ats.py
+│       │   └── report.py
 │       ├── services/
 │       │   ├── interview_engine.py
 │       │   ├── resume_parser.py
-│       │   ├── report_generator.py
-│       │   └── ats_analyzer.py
+│       │   └── report_generator.py
 │       ├── models/              # Pydantic schemas
 │       ├── utils/llm_client.py
 │       ├── config.py
@@ -246,23 +232,6 @@ Open **http://localhost:5173** in Chrome or Edge.
 5. View report              →  Scores, strengths, weaknesses, 30-day plan
 ```
 
-### ATS Score Checker Flow
-
-```
-1. Dashboard → Tools → ATS Score Checker
-2. Upload resume            →  PDF, max 5 MB
-3. Select job role          →  15 roles available
-4. AI analysis              →  PyPDF2 extracts text
-                               Groq Llama 3.3 scores the resume
-                               Rule-based keyword matching
-5. View report              →  Overall ATS score (0–100)
-                               Category scores (Keywords, Format, Experience, Skills)
-                               Skills radar chart
-                               Missing and found keywords
-                               AI-powered suggestions
-                               Downloadable PDF report
-```
-
 ---
 
 ## API Reference
@@ -297,14 +266,6 @@ Open **http://localhost:5173** in Chrome or Edge.
 |--------|----------|-------------|
 | `GET` | `/report/:sessionId` | Retrieve a full interview report |
 
-#### ATS Score Checker
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/ats/analyze` | Analyze a resume PDF against a job role |
-| `GET` | `/ats/report/:reportId` | Fetch a stored ATS report |
-| `GET` | `/ats/download/:reportId` | Download an ATS report as PDF |
-
 ---
 
 ### AI Service — `http://localhost:8000`
@@ -315,7 +276,6 @@ Open **http://localhost:5173** in Chrome or Edge.
 | `POST` | `/ai/interview/message` | Process an answer and return the next question |
 | `POST` | `/ai/parse-resume` | Extract structured data from a resume |
 | `POST` | `/ai/report/generate` | Generate analytics and a 30-day action plan |
-| `POST` | `/ai/analyze-ats` | Run ATS analysis via PyPDF2 + Groq |
 
 ---
 
@@ -329,7 +289,6 @@ Open **http://localhost:5173** in Chrome or Edge.
 | Tailwind CSS | Utility-first styling |
 | shadcn/ui | Accessible component primitives |
 | Aceternity UI | AuroraBackground, MovingBorder, SpotlightCard |
-| Recharts | ATS score charts (Pie, Bar, Radar) |
 | Zustand | Global state management |
 | Clerk | Authentication UI and session management |
 | Axios | HTTP client |
@@ -342,8 +301,6 @@ Open **http://localhost:5173** in Chrome or Edge.
 | MongoDB + Mongoose | Document database |
 | Clerk SDK | JWT token verification |
 | Multer | Resume file uploads |
-| pdf-parse | PDF text extraction (Node.js fallback) |
-| pdfkit | ATS report PDF generation |
 | Deepgram SDK | Speech-to-text and text-to-speech |
 | Helmet.js | Security headers |
 
@@ -354,7 +311,7 @@ Open **http://localhost:5173** in Chrome or Edge.
 | FastAPI | High-performance Python API |
 | LangChain | Conversation chain management |
 | Groq (Llama 3.3 70B) | Primary LLM inference |
-| PyPDF2 | Resume PDF parsing and ATS text extraction |
+| PyPDF2 | Resume PDF parsing |
 | Pydantic | Schema validation |
 
 ---

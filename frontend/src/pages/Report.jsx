@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { useParams, useLocation } from 'react-router-dom';
 import { useState } from 'react';
 import { useResource } from '../services/api';
 import { Resource, Panel, Bar, Button, Title, Tabs } from '../components/UI';
@@ -13,7 +13,8 @@ function List({ items }) {
 }
 export default function Report() {
   const { sessionId } = useParams();
-  const state = useResource('/report/' + sessionId);
+  const empty = useLocation().state?.empty;
+  const state = useResource(empty ? null : '/report/' + sessionId);
   const history = useResource('/interviews/history?summary=1');
   const index = history.data?.findIndex((s) => s._id === sessionId) ?? -1;
   const previous =
@@ -28,10 +29,18 @@ export default function Report() {
               s.experienceLevel === history.data[index].experienceLevel,
           )?.report;
   const [tab, set] = useState(0);
+  if (empty)
+    return (
+      <Panel>
+        <Title mascot="idle" title="Interview ended" tag="Session complete" />
+        <p>No answers were submitted for feedback.</p>
+        <Button to="/dashboard">Back to dashboard</Button>
+      </Panel>
+    );
   return (
     <>
       <div className="spread">
-        <Title title="Interview feedback" tag="Session complete" />
+        <Title mascot="wave" title="Interview feedback" tag="Session complete" />
         <Button to="/interview/setup">Practice again</Button>
       </div>
       <Resource state={state}>

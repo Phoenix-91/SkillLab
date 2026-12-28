@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { ClerkProvider, useAuth, SignIn, SignUp, UserButton } from '@clerk/react';
 import { Routes, Route, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { Home, Mic, FileCheck, Mail, Settings, Files } from 'lucide-react';
+import { Home, Mic, Settings, Files } from 'lucide-react';
 const key = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 import { Boundary, Loading, Brand } from './components/UI';
 const pages = import.meta.glob(['./pages/**/*.jsx', '!./pages/Landing.jsx']);
@@ -9,11 +9,8 @@ const routes = [
   ['/dashboard', 'Dashboard', 'Overview', Home],
   ['/interview/setup', 'InterviewSetup', 'Practice', Mic],
   ['/resumes', 'Resumes', 'Résumés', Files],
-  ['/tools/ats-checker', 'ATSChecker/Upload', 'ATS checker', FileCheck],
-  ['/tools/email-automation', 'EmailAutomation', 'Email', Mail],
   ['/settings', 'Settings', 'Settings', Settings],
   ['/interview/:sessionId', 'InterviewSession'],
-  ['/tools/ats-checker/report/:reportId', 'ATSChecker/Report'],
   ['/report/:sessionId', 'Report'],
 ].map(([path, name, label, Icon]) => {
   const load = pages['./pages/' + name + '.jsx'];
@@ -26,27 +23,35 @@ function Private() {
   if (!userId)
     return <Navigate replace to={'/sign-in?redirect_url=' + encodeURIComponent(pathname)} />;
   const focus = pathname.startsWith('/interview/') && !pathname.endsWith('/setup');
+  if (focus)
+    return (
+      <main key={userId + pathname}>
+        <Boundary>
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
+        </Boundary>
+      </main>
+    );
   return (
-    <div key={userId} className={'workspace ' + (focus ? 'focus' : '')}>
+    <div key={userId} className="workspace">
       <header className="top">
         <Brand />
         <div className="row">
-          {focus && <NavLink to="/dashboard">Exit to dashboard</NavLink>}
           <UserButton />
         </div>
       </header>
-      {!focus && (
-        <nav aria-label="Workspace">
-          {routes
-            .filter((r) => r.label)
-            .map(({ path, label, Icon, load }) => (
-              <NavLink key={path} to={path} onFocus={load} onPointerEnter={load}>
-                <Icon />
-                {label}
-              </NavLink>
-            ))}
-        </nav>
-      )}
+
+      <nav aria-label="Workspace">
+        {routes
+          .filter((r) => r.label)
+          .map(({ path, label, Icon, load }) => (
+            <NavLink key={path} to={path} onFocus={load} onPointerEnter={load}>
+              <Icon />
+              {label}
+            </NavLink>
+          ))}
+      </nav>
       <main key={pathname}>
         <Boundary>
           <Suspense fallback={<Loading />}>
@@ -68,13 +73,13 @@ export default function App() {
         elements: {
           socialButtonsBlockButton: { color: '#F8FAFC', background: '#192235' },
           socialButtonsBlockButtonText: { color: '#F8FAFC' },
-          footerActionLink: { color: '#c0baff' },
-          formButtonPrimary: { color: '#090D18', background: '#b9afff' },
+          footerActionLink: { color: '#79d5ff' },
+          formButtonPrimary: { color: '#090D18', background: '#ffda35' },
           cardBox: { maxWidth: '100%' },
         },
         variables: {
           colorBackground: '#111827',
-          colorPrimary: '#8B7CF6',
+          colorPrimary: '#38bdf8',
           colorForeground: '#F8FAFC',
           colorMutedForeground: '#bfcade',
           colorInput: '#090D18',

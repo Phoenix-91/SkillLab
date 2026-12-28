@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState, Component } from 'react';
+import { useEffect, useRef, Component } from 'react';
 import { Link } from 'react-router-dom';
-import { RotateCw, ArrowRight, UploadCloud, X, Check } from 'lucide-react';
-export const Nova = ({ size = 44 }) => (
-  <img className="nova" src="/nova.svg" alt="" width={size} height={size} />
-);
+import { RotateCw, ArrowRight, UploadCloud, X } from 'lucide-react';
+import { PixelAvatar } from './PixelAvatar';
+
 export const Brand = () => (
   <Link className="brand" to="/">
-    <Nova size={35} />
+    <PixelAvatar size={35} />
     Nexus <span>AI</span>
   </Link>
 );
@@ -20,19 +19,22 @@ export const Button = ({ to, secondary, className = '', ...props }) => {
     />
   );
 };
-export function Title({ tag, title, children }) {
+export function Title({ tag, title, mascot, children }) {
   return (
     <header className="title">
-      <small>{tag}</small>
-      <h1>{title}</h1>
-      {children}
+      {mascot && <PixelAvatar state={mascot} size={76} />}
+      <div>
+        <small>{tag}</small>
+        <h1>{title}</h1>
+        {children}
+      </div>
     </header>
   );
 }
 export function Empty({ children }) {
   return (
     <div className="empty">
-      <Nova size={54} />
+      <PixelAvatar size={54} />
       <div>{children}</div>
     </div>
   );
@@ -40,6 +42,7 @@ export function Empty({ children }) {
 export function Failure({ error, retry }) {
   return error ? (
     <div role="alert" className="failure">
+      <PixelAvatar size={42} />
       {error}
       {retry && (
         <Button type="button" secondary onClick={retry}>
@@ -53,7 +56,7 @@ export function Failure({ error, retry }) {
 export function Loading() {
   return (
     <div className="loading" role="status">
-      <Nova /> Loading…
+      <PixelAvatar state="thinking" size={58} /> Loading…
       <i />
       <i />
       <i />
@@ -122,7 +125,7 @@ export function Upload({ file, onChange, required = true }) {
     </label>
   );
 }
-export function Confirm({ title, children, confirm, close, action }) {
+export function Confirm({ title, children, confirm, close, action, className }) {
   const ref = useRef();
   useEffect(() => {
     const dialog = ref.current;
@@ -130,7 +133,7 @@ export function Confirm({ title, children, confirm, close, action }) {
     return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close} aria-labelledby="confirm-title">
+    <dialog className={className} ref={ref} onCancel={close} aria-labelledby="confirm-title">
       <h2 id="confirm-title">{title}</h2>
       <p>{children}</p>
       <div className="row">
@@ -145,19 +148,6 @@ export function Confirm({ title, children, confirm, close, action }) {
       </div>
     </dialog>
   );
-}
-export function Toast({ children }) {
-  const [open, set] = useState(true);
-  useEffect(() => {
-    const t = setTimeout(() => set(false), 4200);
-    return () => clearTimeout(t);
-  }, []);
-  return open ? (
-    <div role="status" className="toast">
-      <Check />
-      {children}
-    </div>
-  ) : null;
 }
 export class Boundary extends Component {
   state = { failed: false };

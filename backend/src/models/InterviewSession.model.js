@@ -34,6 +34,7 @@ const interviewSessionSchema = new mongoose.Schema(
         question: String,
         answer: String,
         timestamp: Date,
+        answeredAt: Date,
       },
     ],
     startedAt: {

@@ -20,13 +20,11 @@
       crossorigin
     />
     <script>
-      if (location.pathname === '/') {
+      if (location.pathname === '/' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const hero = document.createElement('link');
         hero.rel = 'preload';
         hero.as = 'image';
-        hero.href = matchMedia('(max-width: 800px)').matches
-          ? '/valley-small.webp'
-          : '/valley.webp';
+        hero.href = '/valley.gif';
         hero.fetchPriority = 'high';
         document.head.append(hero);
       }

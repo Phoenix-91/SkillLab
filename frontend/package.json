@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@clerk/react": "^6.22.4",
+    "@fontsource-variable/geist": "^6.0.1",
     "@fontsource-variable/geist-mono": "^6.0.1",
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource/pixelify-sans": "^6.0.0",

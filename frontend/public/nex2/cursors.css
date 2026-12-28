@@ -1,0 +1,5 @@
+@media (pointer:fine){
+body{cursor:url("./arrow.png") 2 2, auto;}
+a[href],button:enabled,[role=button],select{cursor:url("./hand.png") 10 2, pointer;}
+input:not([type]),input:is([type=text],[type=email],[type=password],[type=search]),textarea,[contenteditable=true]{cursor:url("./text.png") 16 16, text;}
+}

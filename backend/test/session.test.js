@@ -10,11 +10,9 @@ import {
   endInterview,
 } from '../src/controllers/interview.controller.js';
 import { getReport } from '../src/controllers/report.controller.js';
-import { getReport as getATS, downloadReport } from '../src/controllers/ats.controller.js';
 import { requireAuth } from '../src/middleware/auth.middleware.js';
 import { aiService } from '../src/services/aiService.js';
 import Resume from '../src/models/Resume.model.js';
-import ATS from '../src/models/atsReport.model.js';
 import Session from '../src/models/InterviewSession.model.js';
 import Report from '../src/models/Report.model.js';
 import { randomUUID } from 'node:crypto';
@@ -75,7 +73,6 @@ test(
       await Promise.all([
         Session.deleteMany({ userId: owner }),
         Resume.deleteMany({ userId: owner }),
-        ATS.deleteMany({ userId: owner }),
         Report.deleteMany({ sessionId: { $in: ids } }),
       ]);
       await mongoose.disconnect();
@@ -95,9 +92,6 @@ test(
       filepath: 'test',
       structuredData: { skills: ['React'] },
     });
-    const ats = await ATS.create({ userId: owner, jobRole: 'Frontend Developer', atsScore: 72 });
-    for (const fn of [getATS, downloadReport])
-      assert.equal((await call(fn, {}, 'other', { reportId: ats.id })).code, 404);
     const data = { resumeId: resume.id, jobRole: 'Frontend Developer', experienceLevel: 'junior' };
     assert.equal((await call(startInterview, data, 'other')).code, 404);
     const started = await call(startInterview, data);
@@ -134,6 +128,19 @@ test(
       } else assert.equal(result.body.shouldEnd, i === 15);
       assert.equal((await call(sendMessage, { ...payload, questionNumber: i })).code, 409);
     }
+    const complete = await Session.findById(sessionId).lean();
+    assert.ok(complete.qaHistory.filter((q) => q.answer).every((q) => q.answeredAt));
+    if (!live) {
+      const extra = (await call(startInterview, data)).body.sessionId;
+      ids.push(extra);
+      const end = { sessionId: extra, questionNumber: 1, userAnswer: 'Last submitted answer' };
+      assert.equal((await call(endInterview, end, 'other')).code, 404);
+      assert.equal((await call(endInterview, end)).body.answered, true);
+      await call(endInterview, { ...end, userAnswer: 'Duplicate' });
+      const saved = await Session.findById(extra).lean();
+      assert.equal(saved.qaHistory[0].answer, end.userAnswer);
+      assert.ok(saved.qaHistory[0].answeredAt);
+    }
     const stored = (await call(getSession, {}, owner, { id: sessionId })).body;
     assert.equal(stored.qaHistory.filter((q) => q.answer).length, count);
     await call(endInterview, { sessionId });
@@ -146,7 +153,9 @@ test(
     const times = [];
     for (let i = 0; i <= 20; i++) {
       const start = performance.now();
-      const [history] = (await call(getHistory)).body;
+      const history = (await call(getHistory)).body.find(
+        (row) => String(row._id) === String(sessionId),
+      );
       if (i) times.push(performance.now() - start);
       assert.equal(history.report.overallScore, first.body.overallScore);
       assert.ok(!history.qaHistory);

@@ -145,6 +145,7 @@ export default function Dashboard() {
     <>
       <div className="spread">
         <Title
+          mascot="wave"
           tag="Practice hub"
           title={'Welcome' + (user?.firstName ? ', ' + user.firstName : '') + '!'}
         />

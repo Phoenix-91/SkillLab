@@ -1,6 +1,6 @@
 import { useAuth } from '@clerk/react';
 import { useCallback, useEffect, useState, useRef } from 'react';
-const base = (import.meta.env?.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+export const base = (import.meta.env?.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
 export async function readTurn(stream, show) {
   let buffer = '',
     text = '',

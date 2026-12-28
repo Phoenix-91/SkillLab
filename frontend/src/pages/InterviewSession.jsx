@@ -1,208 +1,263 @@
-import { useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Mic, Square, Send, Volume2 } from 'lucide-react';
-import { useApi, useResource, useDraft } from '../services/api';
+import { preloadAvatars } from '../components/PixelAvatar';
+import { useEffect, useState, useRef } from 'react';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { PhoneOff, X } from 'lucide-react';
+import { useApi, useDraft, useResource } from '../services/api';
+import { useCamera } from '../hooks/useCamera';
 import { useVoice } from '../hooks/useVoice';
-import { Bar, Panel, Field, Resource, Button, Failure, Confirm, Nova } from '../components/UI';
-import { QUESTION_COUNT } from '../utils/constants';
-function Turn({ session, update, reload, handsFree, toggle }) {
+import { Participants, RoomStatus, IconControl } from '../components/RoomMedia';
+import { Transcript } from '../components/Transcript';
+import { Resource, Confirm } from '../components/UI';
+import '@fontsource-variable/geist/index.css';
+import './room.css';
+
+function Room({ session, reload }) {
+  const room = useRef(null);
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const resize = () => {
+      room.current?.style.setProperty('--visible-height', view.height + 'px');
+    };
+    resize();
+    view.addEventListener('resize', resize);
+    return () => view.removeEventListener('resize', resize);
+  }, []);
   const api = useApi(),
-    go = useNavigate();
-  const { qaHistory, jobRole, _id } = session;
-  const count = qaHistory.length;
-  const question = qaHistory.at(-1).question;
-  const [answer, set] = useDraft(_id + ':' + count);
-  const [voice] = useDraft('voice', false);
+    go = useNavigate(),
+    camera = useCamera();
+  const [history, update] = useState(session.qaHistory);
+  const { jobRole, _id } = session;
+  const count = history.length;
+  const [draft, saveDraft] = useDraft('room:' + _id, {});
+  const answer = draft.turn === count ? draft.text : '';
+  const location = useLocation();
+  const [greeting, greet] = useState(!!location.state?.greeting && count === 1 && !answer);
+  const write = (text) => {
+    greet(false);
+    saveDraft({ turn: count, text });
+  };
+  const [voice, setVoice] = useDraft('voice', false);
+  const [handsFree, toggle] = useState(false);
   const [error, fail] = useState(''),
-    [busy, status] = useState(''),
-    [partial, show] = useState(''),
-    [confirm, ask] = useState(false);
-  const audio = useVoice(
-    question,
-    voice || handsFree,
-    (text) => {
-      const transcript = (answer + ' ' + text).trim();
-      set(transcript);
-      if (handsFree && transcript) send(false, transcript);
+    [pending, setPending] = useState(null),
+    [partial, show] = useState('');
+  const [dialog, ask] = useState(''),
+    [saving, save] = useState(false),
+    [collapsed, collapse] = useState(false);
+  const request = useRef(null);
+  const busy = saving ? 'Saving' : pending ? 'Thinking' : '';
+  const audio = useVoice({
+    id: _id,
+    question: history.at(-1).question,
+    auto: (voice || handsFree) && !saving,
+    handsFree: handsFree && !dialog,
+    onTranscript: (text) => {
+      const combined = (answer + ' ' + text).trim();
+      write(combined);
+      if (handsFree && !dialog && combined) send(combined);
     },
-    handsFree,
-  );
-  const recording = audio.state === 'Recording';
-  const locked =
-    busy ||
-    recording ||
-    audio.state === 'Transcribing…' ||
-    audio.state === 'Requesting microphone…';
-  async function send(end, spoken) {
-    if (locked && !spoken) return;
-    const submitted = spoken || answer.trim();
-    ask(false);
+  });
+  useEffect(() => {
+    if (audio.state !== 'idle' || busy) greet(false);
+  }, [audio.state, busy]);
+  const locked = !!busy || ['recording', 'requesting', 'transcribing'].includes(audio.state);
+  const mic = () => {
+    if (!busy && audio.state !== 'transcribing') {
+      if (audio.state === 'requesting') audio.stop();
+      else audio.record();
+    }
+  };
+  useEffect(() => {
+    function shortcut(e) {
+      if (dialog || saving || e.repeat || !e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!['KeyM', 'KeyC'].includes(e.code)) return;
+      e.preventDefault();
+      if (e.code === 'KeyM') mic();
+      else camera.toggle();
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  });
+  async function send(text) {
+    if (!text || request.current || saving) return;
+    if (text.length > 6000) {
+      fail('Shorten your answer to 6,000 characters.');
+      return;
+    }
+    const job = (request.current = new AbortController());
     audio.stop();
     fail('');
-    status(end ? 'Finishing…' : 'Nova is thinking…');
+    show('');
+    setPending({ text, time: new Date() });
     const start = performance.now();
     let first = true;
     try {
-      const r = await api(
-        '/interviews/' + (end ? 'end' : 'message'),
-        { sessionId: _id, userAnswer: submitted, questionNumber: count },
+      const result = await api(
+        '/interviews/message',
+        { sessionId: _id, userAnswer: text, questionNumber: count },
         {
-          show: end
-            ? undefined
-            : (text) => {
-                show(text);
-                if (first) {
-                  first = false;
-                  requestAnimationFrame(() =>
-                    performance.measure('Nexus first response frame', { start }),
-                  );
-                }
-              },
+          signal: job.signal,
+          show: (value) => {
+            if (job.signal.aborted) return;
+            show(value);
+            if (first) {
+              first = false;
+              requestAnimationFrame(() =>
+                performance.measure('Nexus first response frame', { start }),
+              );
+            }
+          },
         },
       );
-      set('');
-      if (end || r.shouldEnd) {
+      if (job.signal.aborted) return;
+      write('');
+      if (result.shouldEnd) {
+        camera.stop();
         go('/report/' + _id, { replace: true });
         return;
       }
-      update({
-        ...session,
-        qaHistory: [
-          ...qaHistory.slice(0, -1),
-          { question, answer: submitted },
-          { question: r.question },
-        ],
-      });
+      update([
+        ...history.slice(0, -1),
+        { ...history.at(-1), answer: text, answeredAt: result.answeredAt },
+        { question: result.question, timestamp: result.timestamp },
+      ]);
     } catch (e) {
-      fail(e.message);
-      show('');
-      status('');
+      if (!job.signal.aborted) {
+        fail(e.message);
+        toggle(false);
+      }
+    } finally {
+      if (request.current === job) {
+        request.current = null;
+        setPending(null);
+        show('');
+      }
     }
   }
+  function openEnd() {
+    ask('end');
+  }
+  async function finish() {
+    ask('');
+    request.current?.abort();
+    request.current = null;
+    camera.stop();
+    audio.stop();
+    toggle(false);
+    save(true);
+    fail('');
+    show('');
+    setPending(null);
+    try {
+      const data = await api('/interviews/end', {
+        sessionId: _id,
+        questionNumber: count,
+        userAnswer: pending?.text,
+      });
+      write('');
+      go('/report/' + _id, { replace: true, state: { empty: data.answered === false } });
+    } catch (e) {
+      fail(e.message);
+      save(false);
+    }
+  }
+  const clear = () => {
+    camera.clear();
+    audio.clear();
+    fail('');
+  };
+  const message = error || audio.error || camera.error;
+  const notice = message ? (
+    <div className="room-alert" role="alert">
+      {message}
+      {error && <button onClick={reload}>Reload</button>}
+      <IconControl label="Dismiss error" onClick={clear}>
+        <X />
+      </IconControl>
+    </div>
+  ) : null;
   return (
-    <div className="interview">
-      <div className="spread">
-        <small>{jobRole}</small>
-        <button
-          disabled={!!locked || count === 1}
-          title={count === 1 ? 'Submit at least one answer' : 'Finish and get feedback'}
-          onClick={() => {
+    <div ref={room} className={'call-room' + (collapsed ? ' folded' : '')}>
+      <header className="room-top">
+        <div>
+          <img src="/nova.svg" alt="" width="30" height="30" />
+          <strong>Nexus AI</strong>
+          <span>{jobRole}</span>
+        </div>
+        <RoomStatus startedAt={session.startedAt || session.createdAt} />
+      </header>
+      <div className="room-grid">
+        <Participants
+          {...{ greeting, audio, camera, busy, locked, handsFree, voice, setVoice, mic }}
+          changeMode={() => {
             audio.stop();
-            ask(true);
+            if (handsFree) toggle(false);
+            else ask('voice');
           }}
-        >
-          End interview
-        </button>
+        />
+        <div className="conversation">
+          <Transcript
+            {...{ history, pending, partial, answer, write, locked, collapsed, notice }}
+            caption={audio.caption}
+            toggle={() => collapse(!collapsed)}
+            submit={() => {
+              if (!locked) send(answer.trim());
+            }}
+          />
+          <button className="end-call" disabled={saving} onClick={openEnd}>
+            <PhoneOff />
+            {saving ? 'Saving…' : 'End Call'}
+          </button>
+        </div>
       </div>
-      <Bar label="Question" value={count} max={QUESTION_COUNT} />
-      <label className="row mode">
-        <input
-          type="checkbox"
-          disabled={!!busy || (!handsFree && !!answer)}
-          checked={handsFree}
-          onChange={(e) => {
-            audio.stop();
-            toggle(e.target.checked);
-            if (e.target.checked && voice) audio.play();
-          }}
-        />
-        Hands-free · record after playback and submit after 4 seconds of silence
-      </label>
-      <Panel>
-        <div className="spread">
-          <div className="row">
-            <Nova size={54} />
-            <strong>Nova</strong>
-          </div>
-          <Button secondary disabled={!!locked} onClick={audio.state ? audio.stop : audio.play}>
-            <Volume2 />
-            {audio.state ? 'Stop audio' : 'Listen'}
-          </Button>
-        </div>
-        <h1>{partial || question}</h1>
-        <p role="status">
-          {partial
-            ? 'Nova is responding…'
-            : busy || audio.state || 'Type your answer or use the microphone.'}
-        </p>
-        <Field
-          label="Your answer"
-          as="textarea"
-          rows={6}
-          value={answer}
-          disabled={!!locked || (handsFree && !!audio.state)}
-          maxLength={6000}
-          onChange={(e) => set(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && answer.trim()) send(false);
-          }}
-        />
-        <Failure error={error} retry={reload} />
-        <Failure error={audio.error} />
-        <div className="spread">
-          <Button secondary disabled={!!locked && !recording} onClick={audio.record}>
-            {recording ? (
-              <>
-                <Square />
-                Stop recording
-              </>
-            ) : (
-              <>
-                <Mic />
-                Record
-              </>
-            )}
-          </Button>
-          <Button disabled={!!locked || !answer.trim()} onClick={() => send(false)}>
-            Submit answer
-            <Send />
-          </Button>
-        </div>
-      </Panel>
-      {count > 1 && (
-        <details>
-          <summary>Previous answers</summary>
-          {qaHistory.slice(0, -1).map((q, i) => (
-            <div key={i}>
-              <b>{q.question}</b>
-              <p>{q.answer}</p>
-            </div>
-          ))}
-        </details>
-      )}
-      {confirm && (
+      {dialog === 'end' && (
         <Confirm
-          title="Finish this interview?"
-          action="Get feedback"
-          confirm={() => send(true)}
-          close={() => ask(false)}
+          className="end-dialog"
+          title="End this interview?"
+          action="End Call"
+          close={() => ask('')}
+          confirm={finish}
         >
-          Only submitted answers will be scored. Your current draft will be discarded.
+          {pending
+            ? 'Your submitted response will be saved.'
+            : count > 1
+              ? 'Submitted answers will be saved for feedback.'
+              : 'There are no submitted answers to score yet.'}{' '}
+          Unsent drafts and unfinished recordings will be discarded.
+        </Confirm>
+      )}
+      {dialog === 'voice' && (
+        <Confirm
+          title="Enable hands-free mode?"
+          action="Enable"
+          close={() => ask('')}
+          confirm={() => {
+            ask('');
+            toggle(true);
+            if (voice) audio.play();
+          }}
+        >
+          Nova will read each question and open your microphone after playback. Responses submit
+          automatically after four seconds of silence.
         </Confirm>
       )}
     </div>
   );
 }
-function Session({ data, reload }) {
-  const [session, update] = useState(data);
-  const [handsFree, toggle] = useState(false);
-  return session.status === 'completed' ? (
-    <Navigate replace to={'/report/' + session._id} />
-  ) : (
-    <Turn
-      handsFree={handsFree}
-      toggle={toggle}
-      key={session.qaHistory.length}
-      session={session}
-      update={update}
-      reload={reload}
-    />
-  );
-}
 export default function Interview() {
   const { sessionId } = useParams();
+  useEffect(preloadAvatars, []);
   const state = useResource('/interviews/' + sessionId);
   return (
-    <Resource state={state}>{(data) => <Session data={data} reload={state.retry} />}</Resource>
+    <Resource state={state}>
+      {(data) =>
+        data.status === 'completed' ? (
+          <Navigate replace to={'/report/' + sessionId} />
+        ) : (
+          <Room session={data} reload={state.retry} />
+        )
+      }
+    </Resource>
   );
 }

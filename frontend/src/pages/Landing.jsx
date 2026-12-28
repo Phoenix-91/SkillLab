@@ -1,8 +1,9 @@
+import { PixelAvatar } from '../components/PixelAvatar';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { ArrowRight, Play, ArrowUpRight, ChevronDown } from 'lucide-react';
-import { Brand, Nova, Button, Tabs } from '../components/UI';
+import { Brand, Button, Tabs } from '../components/UI';
 const steps = [
   [
     'Set your role',
@@ -23,23 +24,6 @@ const steps = [
     'Explain the trade-off you made and how you measured the outcome.',
   ],
 ];
-const features = [
-  [
-    'Mock interviews',
-    'Practice a 15-question interview at your experience level. Pick up where you left off.',
-    '/interview/setup',
-  ],
-  [
-    'Résumé checker',
-    'See which skills and keywords your résumé covers for a specific role. Download a PDF report.',
-    '/tools/ats-checker',
-  ],
-  [
-    'Email assistant',
-    'Draft a follow-up after your interview. Edit the wording and confirm before sending.',
-    '/tools/email-automation',
-  ],
-];
 export default function Landing() {
   const prepare = () => import('../App');
   const [step, set] = useState(0);
@@ -50,7 +34,6 @@ export default function Landing() {
       <header className="top">
         <Brand />
         <nav className={menu ? 'open' : ''} onClick={() => toggle(false)}>
-          <a href="#features">Features</a>
           <a href="#demo">How it works</a>
           <a href="#faq">FAQ</a>
         </nav>
@@ -75,34 +58,11 @@ export default function Landing() {
       <main>
         <section className="hero">
           <picture>
-            <source media="(max-width: 800px)" srcSet="/valley-small.webp" />
-            <img
-              fetchpriority="high"
-              className="valley"
-              src="/valley.webp"
-              width="1983"
-              height="793"
-              alt="Nova overlooks a luminous city in a moonlit valley"
-            />
+            <source media="(prefers-reduced-motion: reduce)" srcSet="/nova.svg" />
+            <img fetchpriority="high" className="valley" src="/valley.gif"
+              width="640" height="360" alt="" />
           </picture>
-          <div className="stars" aria-hidden="true">
-            {Array.from({ length: 42 }, (_, i) => (
-              <i
-                key={i}
-                style={{
-                  left: ((i * 37) % 100) + '%',
-                  top: ((i * 29) % 95) + '%',
-                  animationDelay: -i * 0.37 + 's',
-                }}
-              />
-            ))}
-          </div>
-          <div className="cloud" />
-          <div className="cloud right" />
           <div className="copy">
-            <small>
-              <span className="dot" /> AI interview coach
-            </small>
             <h1>
               Level up your
               <br />
@@ -136,11 +96,14 @@ export default function Landing() {
             </h2>
             <Tabs labels={steps.map((s) => s[0])} current={step} select={set} />
             <p>{detail}</p>
+            <Button to="/interview/setup">
+              Start a mock interview <ArrowRight />
+            </Button>
           </div>
           <div className="preview">
             <small>Interactive preview</small>
             <div className="row">
-              <Nova size={60} />
+              <PixelAvatar state={['wave', 'listening', 'thinking'][step]} size={76} />
               <strong>Nova</strong>
             </div>
             <div key={step} className="pop">
@@ -152,23 +115,8 @@ export default function Landing() {
             </button>
           </div>
         </section>
-        <section id="features" className="wrap">
-          <small>02 / Practice tools</small>
-          <h2>From application to follow-up.</h2>
-          <div className="tools">
-            {features.map(([name, text, path], i) => (
-              <Link key={name} to={path}>
-                <img width="64" height="64" src={'/item' + i + '.svg'} alt="" />
-                <h3>
-                  {name} <ArrowUpRight />
-                </h3>
-                <p>{text}</p>
-              </Link>
-            ))}
-          </div>
-        </section>
         <section id="faq" className="wrap">
-          <small>03 / FAQ</small>
+          <small>02 / FAQ</small>
           <h2>Before you begin</h2>
           {[
             [

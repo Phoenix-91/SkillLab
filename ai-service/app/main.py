@@ -2,7 +2,7 @@ import os, secrets
 from fastapi.responses import JSONResponse
 from fastapi import FastAPI
 from datetime import datetime
-from app.routers import resume, interview, report, ats
+from app.routers import resume, interview, report
 
 app = FastAPI(
     title="NEXUS.AI - AI Interview Service",
@@ -26,7 +26,6 @@ async def service_auth(request, call_next):
 app.include_router(resume.router)
 app.include_router(interview.router)
 app.include_router(report.router)
-app.include_router(ats.router)
 
 @app.get("/")
 async def root():

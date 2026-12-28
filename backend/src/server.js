@@ -1,3 +1,4 @@
+import { attachCaptions } from './services/liveCaptions.js';
 import express from 'express';
 import 'dotenv/config';
 import cors from 'cors';
@@ -11,10 +12,8 @@ import mongoose from 'mongoose';
 import resumeRoutes from './routes/resume.routes.js';
 import interviewRoutes from './routes/interview.routes.js';
 import reportRoutes from './routes/report.routes.js';
-import emailRoutes from './routes/email.routes.js';
 import transcriptionRoutes from './routes/transcription.routes.js';
 import ttsRoutes from './routes/tts.routes.js';
-import atsRoutes from './routes/ats.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -68,10 +67,8 @@ app.use('/api', (req, res, next) => {
 app.use('/api/resume', resumeRoutes);
 app.use('/api/interviews', interviewRoutes);
 app.use('/api/report', reportRoutes);
-app.use('/api/email', emailRoutes);
 app.use('/api', transcriptionRoutes);
 app.use('/api', ttsRoutes);
-app.use('/api/ats', atsRoutes);
 
 app.get('/api/health', async (req, res) => {
   let mongoStatus = 'disconnected';
@@ -114,7 +111,9 @@ app.use((err, req, res, next) => {
     .json({ message: invalid ? 'Check file type, size and form fields.' : 'Request failed.' });
 });
 
-app.listen(PORT, process.env.HOST, () => {
+const server = app.listen(PORT, process.env.HOST, () => {
   console.log(`🚀 Server running on port ${PORT}`);
   console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
 });
+
+attachCaptions(server);

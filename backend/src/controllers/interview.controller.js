@@ -64,6 +64,8 @@ export async function sendMessage(req, res) {
     const shouldEnd = count >= 15;
     let question = 'Thank you for your time. That concludes our interview.';
     session.qaHistory.at(-1).answer = userAnswer.trim();
+    const answeredAt = new Date();
+    session.qaHistory.at(-1).answeredAt = answeredAt;
     if (!shouldEnd) {
       const resume = await Resume.findOne(owned(req, session.resumeId))
         .select('structuredData')
@@ -96,9 +98,10 @@ export async function sendMessage(req, res) {
     // Commit before confirming delivery
     await session.save();
     if (res.headersSent) {
-      emit({ question, shouldEnd });
+      emit({ question, shouldEnd, answeredAt, timestamp: session.qaHistory.at(-1).timestamp });
       res.end();
-    } else res.json({ question, shouldEnd });
+    } else
+      res.json({ question, shouldEnd, answeredAt, timestamp: session.qaHistory.at(-1).timestamp });
   } catch (e) {
     if (res.destroyed) return;
     if (res.headersSent) {
@@ -120,11 +123,25 @@ export async function endInterview(req, res, next) {
     const session = await Session.findOne(filter);
     if (!session) return missing(res);
     if (session.status !== 'completed') {
+      const { userAnswer, questionNumber } = req.body;
+      if (
+        userAnswer &&
+        questionNumber === session.qaHistory.length &&
+        !session.qaHistory.at(-1)?.answer
+      ) {
+        if (!valid(userAnswer, 6000))
+          return res.status(400).json({ message: 'Invalid final answer.' });
+        session.qaHistory.at(-1).answer = userAnswer.trim();
+        session.qaHistory.at(-1).answeredAt = new Date();
+      }
       session.status = 'completed';
       session.endedAt = new Date();
       await session.save();
     }
-    res.json({ message: 'Interview ended successfully' });
+    res.json({
+      message: 'Interview ended successfully',
+      answered: session.qaHistory.some((q) => q.answer?.trim()),
+    });
   } catch (e) {
     if (e.name === 'VersionError') return conflict(res);
     next(e);
