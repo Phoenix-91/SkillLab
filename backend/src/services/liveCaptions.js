@@ -1,15 +1,13 @@
 import WebSocket, { WebSocketServer } from 'ws';
 import { sessionUser } from '../middleware/auth.middleware.js';
 import Session from '../models/InterviewSession.model.js';
+import connectDB from '../config/db.js';
 
 async function authorize({ token, id }) {
   const userId = await sessionUser(token);
-  if (
-    !userId ||
-    typeof id !== 'string' ||
-    !(await Session.exists({ _id: id, userId, status: 'active' }))
-  )
-    return null;
+  if (!userId || typeof id !== 'string') return null;
+  await connectDB();
+  if (!(await Session.exists({ _id: id, userId, status: 'active' }))) return null;
   return userId;
 }
 

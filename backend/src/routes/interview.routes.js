@@ -1,3 +1,4 @@
+import { requireDB } from '../config/db.js';
 import express from 'express';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import {
@@ -10,10 +11,10 @@ import {
 
 const router = express.Router();
 
-router.post('/start', requireAuth, startInterview);
-router.post('/message', requireAuth, sendMessage);
-router.post('/end', requireAuth, endInterview);
-router.get('/history', requireAuth, getHistory);
+router.post('/start', requireAuth, requireDB, startInterview);
+router.post('/message', requireAuth, requireDB, sendMessage);
+router.post('/end', requireAuth, requireDB, endInterview);
+router.get('/history', requireAuth, requireDB, getHistory);
 
-router.get('/:id', requireAuth, getSession);
+router.get('/:id', requireAuth, requireDB, getSession);
 export default router;

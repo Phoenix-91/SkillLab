@@ -16,8 +16,6 @@ import ttsRoutes from './routes/tts.routes.js';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-await connectDB();
-
 app.use(helmet());
 app.use(
   cors({
@@ -65,6 +63,7 @@ app.get('/api/health', async (req, res) => {
   let aiStatus = 'unreachable';
 
   try {
+    await connectDB();
     await mongoose.connection.db.admin().ping();
     mongoStatus = 'connected';
   } catch (e) {}
@@ -74,8 +73,9 @@ app.get('/api/health', async (req, res) => {
     if (response.ok) aiStatus = 'reachable';
   } catch (e) {}
 
-  res.json({
-    status: 'ok',
+  const connected = mongoStatus === 'connected';
+  res.status(connected ? 200 : 503).json({
+    status: connected ? 'ok' : 'degraded',
     service: 'nexus-backend',
     version: '2.1.0',
     timestamp: new Date().toISOString(),
@@ -98,7 +98,7 @@ app.use((err, req, res, next) => {
     .json({ message: invalid ? 'Check file type, size and form fields.' : 'Request failed.' });
 });
 
-const server = app.listen(PORT, process.env.HOST, () => {
+export const server = app.listen(PORT, process.env.HOST, () => {
   console.log(`🚀 Server running on port ${PORT}`);
   console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
 });

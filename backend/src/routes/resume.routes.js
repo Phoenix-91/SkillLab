@@ -1,3 +1,4 @@
+import { requireDB } from '../config/db.js';
 import Resume from '../models/Resume.model.js';
 import express from 'express';
 import { requireAuth } from '../middleware/auth.middleware.js';
@@ -6,7 +7,7 @@ import { uploadResume, getResume } from '../controllers/resume.controller.js';
 
 const router = express.Router();
 
-router.get('/', requireAuth, async (req, res, next) => {
+router.get('/', requireAuth, requireDB, async (req, res, next) => {
   try {
     res.json(
       await Resume.find({ userId: req.userId })
@@ -19,7 +20,7 @@ router.get('/', requireAuth, async (req, res, next) => {
     next(e);
   }
 });
-router.post('/upload', requireAuth, upload.single('resume'), uploadResume);
-router.get('/:id', requireAuth, getResume);
+router.post('/upload', requireAuth, requireDB, upload.single('resume'), uploadResume);
+router.get('/:id', requireAuth, requireDB, getResume);
 
 export default router;
