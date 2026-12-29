@@ -74,7 +74,15 @@ Configure these variables in the Vercel project for each environment.
 
 Vercel injects `PYTHON_AI_SERVICE_URL` into Express at runtime. Leave it unset in project settings and local files. The browser uses same-origin `/api` for HTTP and captions. FastAPI has no public route.
 
-GitHub Actions uses `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, and `VERCEL_TOKEN` from GitHub Actions secrets to deploy from the repository root after all three test jobs pass on main. Set the production Clerk publishable key in Vercel for the remote build. The health check expects the deployment URL to allow public access to `/api/health`.
+GitHub Actions deploys from the repository root after all three test jobs pass on a push to `main`. Under **Settings → Secrets and variables → Actions**, add these repository secrets.
+
+- `VERCEL_ORG_ID` — the owning team's ID (`orgId`)
+- `VERCEL_PROJECT_ID` — the project's ID (`projectId`)
+- `VERCEL_TOKEN` — a Vercel access token with access to that project
+
+To find both IDs, run `npx vercel link` from the repository root, select the existing project and read `.vercel/project.json`. The workflow also accepts repository variables for the two IDs. Secrets take precedence. The deploy job has no GitHub environment assigned, so environment-only secrets are unavailable.
+
+Set the production Clerk publishable key in Vercel for the remote build. The health check expects the deployment URL to allow public access to `/api/health`.
 
 ### Alternative for standalone development
 
