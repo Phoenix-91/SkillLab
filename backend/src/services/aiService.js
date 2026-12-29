@@ -1,7 +1,5 @@
 import 'dotenv/config';
 import axios from 'axios';
-import fs from 'node:fs';
-import FormData from 'form-data';
 import { StringDecoder } from 'node:string_decoder';
 
 export function aiUrl(path) {
@@ -21,14 +19,7 @@ client.interceptors.request.use((config) => {
 
 const post = async (path, data) => (await client.post(path, data)).data;
 export const aiService = {
-  parseResume(path) {
-    const form = new FormData();
-    form.append('file', fs.createReadStream(path), {
-      filename: 'resume.pdf',
-      contentType: 'application/pdf',
-    });
-    return post('/parse-resume', form);
-  },
+  parseResume: (text) => post('/parse-resume', { text }),
   startInterview: (resumeData, jobRole, experienceLevel) =>
     post('/interview/start', { resumeData, jobRole, experienceLevel, stateless: true }),
   async turn(data, signal, emit) {

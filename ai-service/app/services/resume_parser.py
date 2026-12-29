@@ -1,20 +1,9 @@
 import json
-from PyPDF2 import PdfReader
 from app.utils.llm_client import get_llm_client
 
 class ResumeParser:
     def __init__(self):
         self.llm = get_llm_client(temperature=0.3)
-    
-    def extract_text(self, pdf_path: str) -> str:
-        try:
-            reader = PdfReader(pdf_path)
-            text = ""
-            for page in reader.pages:
-                text += (page.extract_text() or "") + "\n"
-            return text
-        except Exception as e:
-            raise Exception(f"Failed to extract PDF text: {str(e)}")
     
     def structure_resume(self, text: str) -> dict:
         prompt = f"""Extract structured data from this resume. Return ONLY valid JSON with this exact structure:
@@ -66,9 +55,3 @@ Return ONLY the JSON, no other text."""
             raise Exception(f"Failed to parse LLM response as JSON: {str(e)}")
         except Exception as e:
             raise Exception(f"Failed to structure resume: {str(e)}")
-    
-    def parse(self, pdf_path: str) -> dict:
-        text = self.extract_text(pdf_path)
-        if not text.strip():
-            raise ValueError("No readable text")
-        return self.structure_resume(text[:24000])

@@ -121,7 +121,7 @@ Open your browser (Chrome or Edge recommended) and go to:
 2. Create an account with Clerk
 3. You'll be redirected to the Dashboard
 4. Click "Start New Interview"
-5. Upload a PDF resume
+5. Choose a text-based PDF résumé for browser-side extraction
 6. Select job role and experience level
 7. Allow microphone access when prompted
 8. Start the voice interview!

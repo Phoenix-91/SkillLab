@@ -10,10 +10,6 @@ const resumeSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-    filepath: {
-      type: String,
-      required: true,
-    },
     structuredData: {
       name: String,
       email: String,

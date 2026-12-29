@@ -26,10 +26,11 @@ export default function Setup() {
     let { resumeId, jobRole, experienceLevel } = form;
     try {
       if (file) {
-        const body = new FormData();
-        body.append('resume', file);
         status('Reading résumé…');
-        const r = await api('/resume/upload', body);
+        const { readResume } = await import('../services/resume');
+        const text = await readResume(file);
+        status('Analyzing résumé…');
+        const r = await api('/resume/upload', { text, filename: file.name });
         resumeId = r.resumeId;
         set({ ...form, resumeId });
         pick(null);
@@ -106,6 +107,12 @@ export default function Setup() {
               </Field>
             )}
             {!form.resumeId && <Upload file={file} onChange={pick} />}
+            {!form.resumeId && (
+              <small>
+                Your PDF stays in this browser. We send extracted text for AI analysis and save
+                the filename and structured résumé details to your account.
+              </small>
+            )}
             {file && (
               <Button
                 type="button"

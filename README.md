@@ -40,7 +40,7 @@ Practice with Nova, SkillLab’s AI interviewer. Answer questions tailored to yo
 │   React 18     │   Node.js 20      │   Python / FastAPI   │
 │   Vite 5       │   Express 5       │   LangChain + Groq   │
 │   Tailwind CSS │   MongoDB         │   Deepgram SDK       │
-│   Clerk Auth   │   Clerk Auth      │   PyPDF2             │
+│   Clerk Auth   │   Clerk Auth      │   Résumé analysis    │
 │   Port: 5173   │   Port: 5000      │   Port: 8000         │
 └────────────────┴───────────────────┴─────────────────────┘
           │                │                   │
@@ -203,7 +203,7 @@ Open **http://localhost:5173** in Chrome or Edge.
 
 ```
 1. Sign up or log in        →  Clerk authentication
-2. Upload resume            →  PDF, max 5 MB, auto-parsed by AI
+2. Select résumé            →  PDF, max 5 MB, read in the browser
 3. Select role              →  Frontend / Backend / Full Stack / ML / DevOps
 4. Live interview           →  AI speaks question
                                Microphone auto-starts (600 ms delay)
@@ -222,7 +222,7 @@ Open **http://localhost:5173** in Chrome or Edge.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/resume/upload` | Upload a PDF resume |
+| `POST` | `/resume/upload` | Analyze JSON containing filename and extracted text (up to 24,000 characters) |
 | `GET` | `/resume/:userId` | Retrieve a parsed resume |
 
 #### Interview
@@ -291,7 +291,6 @@ Open **http://localhost:5173** in Chrome or Edge.
 | FastAPI | High-performance Python API |
 | LangChain | Conversation chain management |
 | Groq (Llama 3.3 70B) | Primary LLM inference |
-| PyPDF2 | Resume PDF parsing |
 | Pydantic | Schema validation |
 
 ---
@@ -301,7 +300,7 @@ Open **http://localhost:5173** in Chrome or Edge.
 - **Authentication**: Clerk JWT verified on every protected route
 - **Headers**: Helmet.js (CSP, XSS protection, HSTS)
 - **CORS**: Configured per environment
-- **File Uploads**: PDF-only, 5 MB limit, sandboxed `/uploads` directory
+- **Résumés** — PDF.js reads the file in browser memory. The AI processes extracted text. MongoDB stores the filename and structured details for reuse. The app saves neither the PDF nor the raw text.
 - **Secrets**: All API keys stored in `.env` files, excluded from version control
 
 ---

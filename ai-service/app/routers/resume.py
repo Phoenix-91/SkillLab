@@ -1,12 +1,20 @@
-from fastapi import APIRouter, UploadFile, File
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 from app.services.resume_parser import ResumeParser
-from app.utils.uploads import pdf_path
 
 router = APIRouter(prefix="/ai", tags=["resume"])
 resume_parser = ResumeParser()
 
 
+class ResumeText(BaseModel):
+    text: str = Field(min_length=1, max_length=24000)
+
+
 @router.post("/parse-resume")
-def parse_resume(file: UploadFile = File(...)):
-    with pdf_path(file) as path:
-        return resume_parser.parse(path)
+def parse_resume(body: ResumeText):
+    if not body.text.strip():
+        raise HTTPException(422, "No readable text")
+    try:
+        return resume_parser.structure_resume(body.text)
+    except Exception:
+        raise HTTPException(502, "Résumé analysis unavailable") from None
