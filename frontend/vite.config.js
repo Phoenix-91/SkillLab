@@ -28,6 +28,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Vercel routes /api itself. Proxy only for standalone Vite development.
+    proxy: process.env.VERCEL ? undefined : {
+      '/api': { target: 'http://localhost:5000', ws: true },
+    },
     host: 'localhost',
   },
   preview: {

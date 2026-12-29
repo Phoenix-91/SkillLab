@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 env:
-  NODE_VERSION: '20'
+  NODE_VERSION: '24'
   PYTHON_VERSION: '3.11'
 
 jobs:
@@ -37,7 +37,6 @@ jobs:
       - name: Build check
         run: npm run build
         env:
-          VITE_API_URL: https://nexus-backend.onrender.com/api
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
 
   test-backend:
@@ -85,97 +84,33 @@ jobs:
       - name: Check syntax
         run: python -m compileall -q app && python -m unittest discover -s tests
 
-  deploy-frontend:
-    name: Deploy Frontend → Vercel
+  deploy:
+    name: Deploy all services to Vercel
     runs-on: ubuntu-latest
-    needs: [test-frontend]
+    needs: [test-frontend, test-backend, test-ai-service]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - name: Install Vercel CLI
-        run: npm install -g vercel@latest
-
-      - name: Pull Vercel Environment
-        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
-        working-directory: frontend
-
-      - name: Build Project
-        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
-        working-directory: frontend
+      - name: Deploy from repository root
+        id: deploy
         env:
-          VITE_API_URL: https://nexus-backend.onrender.com/api
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
-
-      - name: Deploy to Vercel
-        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
-        working-directory: frontend
-
-  deploy-backend:
-    name: Deploy Backend → Render
-    runs-on: ubuntu-latest
-    needs: [test-backend]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-
-    steps:
-      - name: Trigger Render Deploy Hook
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
-          curl -s -X POST "${{ secrets.RENDER_BACKEND_DEPLOY_HOOK }}" \
-            -H "Content-Type: application/json" \
-            --fail
-          echo "✅ Backend deploy triggered"
+          : "${VERCEL_ORG_ID:?Missing VERCEL_ORG_ID}" "${VERCEL_PROJECT_ID:?Missing VERCEL_PROJECT_ID}" "${VERCEL_TOKEN:?Missing VERCEL_TOKEN}"
+          URL=$(npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN")
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
 
-  deploy-ai-service:
-    name: Deploy AI Service → Render
-    runs-on: ubuntu-latest
-    needs: [test-ai-service]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-
-    steps:
-      - name: Trigger Render Deploy Hook
+      - name: Check MongoDB and private FastAPI through Express
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.url }}
         run: |
-          curl -s -X POST "${{ secrets.RENDER_AI_SERVICE_DEPLOY_HOOK }}" \
-            -H "Content-Type: application/json" \
-            --fail
-          echo "✅ AI Service deploy triggered"
-
-  health-check:
-    name: Verify All Services Live
-    runs-on: ubuntu-latest
-    needs: [deploy-frontend, deploy-backend, deploy-ai-service]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-
-    steps:
-      - name: Wait for services to boot
-        run: sleep 60
-
-      - name: Check Backend Health
-        run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            https://nexus-backend.onrender.com/api/health)
-          echo "Backend status: $STATUS"
-          if [ "$STATUS" != "200" ]; then
-            echo "❌ Backend health check failed!"
-            exit 1
-          fi
-          echo "✅ Backend is healthy"
-
-      - name: Check AI Service Health
-        run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            https://nexus-ai-service.onrender.com/health)
-          echo "AI Service status: $STATUS"
-          if [ "$STATUS" != "200" ]; then
-            echo "❌ AI Service health check failed!"
-            exit 1
-          fi
-          echo "✅ AI Service is healthy"
-
-      - name: All services live
-        run: echo "🚀 SkillLab fully deployed and healthy!"
+          curl --fail --silent --show-error --retry 3 "$DEPLOYMENT_URL/api/health" |
+            jq -e '.mongo == "connected" and .aiService == "reachable"'

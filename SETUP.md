@@ -44,7 +44,6 @@ You need to obtain API keys before running the application:
 
 `frontend/.env`:
 ```env
-VITE_API_URL=http://localhost:5000/api
 VITE_CLERK_PUBLISHABLE_KEY=<your_clerk_publishable_key>
 ```
 
@@ -53,7 +52,8 @@ VITE_CLERK_PUBLISHABLE_KEY=<your_clerk_publishable_key>
 PORT=5000
 MONGODB_URI=mongodb://localhost:27017/nexusai
 CLERK_SECRET_KEY=<your_clerk_secret_key>
-PYTHON_AI_SERVICE_URL=http://localhost:8000
+DEEPGRAM_API_KEY=<your_deepgram_api_key>
+NODE_ENV=development
 ```
 
 `ai-service/.env`:
@@ -61,7 +61,24 @@ PYTHON_AI_SERVICE_URL=http://localhost:8000
 GROQ_API_KEY=<your_groq_api_key>
 ```
 
-### Step 3: Start All Services
+### Step 3: Run with Vercel
+
+Use the repository root as the Vercel project root. Leave the framework and build settings on automatic. Run `vercel dev` from this directory, or `vercel dev --local` to test without pulling project settings. Open http://localhost:3000 and check `/api/health` for both MongoDB and AI connectivity.
+
+Configure these variables in the Vercel project for each environment.
+
+- Set `VITE_CLERK_PUBLISHABLE_KEY` for the Vite build and `CLERK_SECRET_KEY` for Express.
+- Set `FRONTEND_URL` to the public origin including HTTPS without a trailing slash. Allow that origin in Clerk.
+- Set `MONGODB_URI`, `DEEPGRAM_API_KEY`, and `GROQ_API_KEY`.
+- Set `ENVIRONMENT=production` and a shared random `AI_SERVICE_TOKEN` for Express and FastAPI.
+
+Vercel injects `PYTHON_AI_SERVICE_URL` into Express at runtime. Leave it unset in project settings and local files. The browser uses same-origin `/api` for HTTP and captions. FastAPI has no public route.
+
+GitHub Actions uses `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, and `VERCEL_TOKEN` from GitHub Actions secrets to deploy from the repository root after all three test jobs pass on main. Set the production Clerk publishable key in Vercel for the remote build. The health check expects the deployment URL to allow public access to `/api/health`.
+
+### Alternative for standalone development
+
+Vite proxies `/api` to port 5000, and Express defaults to FastAPI on port 8000 outside Vercel. Set `FRONTEND_URL=http://localhost:5173` in `backend/.env` for Clerk.
 
 Open **3 separate terminals** at the repository root.
 

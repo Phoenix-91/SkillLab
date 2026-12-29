@@ -155,7 +155,6 @@ cd ../ai-service && pip install -r requirements.txt
 
 **`frontend/.env`**
 ```env
-VITE_API_URL=http://localhost:5000/api
 VITE_CLERK_PUBLISHABLE_KEY=pk_test_your_clerk_publishable_key
 ```
 
@@ -165,7 +164,6 @@ PORT=5000
 MONGODB_URI=mongodb://localhost:27017/nexusai
 CLERK_SECRET_KEY=sk_test_your_clerk_secret_key
 DEEPGRAM_API_KEY=your_deepgram_api_key
-PYTHON_AI_SERVICE_URL=http://localhost:8000
 ```
 
 **`ai-service/.env`**
@@ -175,7 +173,7 @@ GROQ_API_KEY=your_groq_api_key
 
 ### 4. Start All Services
 
-Open three separate terminals:
+For one Vercel project, follow the [Vercel setup guide](SETUP.md#step-3-run-with-vercel). For standalone development, open three separate terminals:
 
 ```bash
 # Terminal 1 — AI Service

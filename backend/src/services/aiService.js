@@ -3,11 +3,22 @@ import axios from 'axios';
 import fs from 'node:fs';
 import FormData from 'form-data';
 import { StringDecoder } from 'node:string_decoder';
+
+export function aiUrl(path) {
+  const base = process.env.PYTHON_AI_SERVICE_URL || (!process.env.VERCEL && 'http://127.0.0.1:8000');
+  if (!base) throw new Error('Missing AI service binding');
+  return new URL(path, base.replace(/\/?$/, '/')).href;
+}
+
 const client = axios.create({
-  baseURL: (process.env.PYTHON_AI_SERVICE_URL || 'http://127.0.0.1:8000') + '/ai',
   timeout: 90000,
   headers: process.env.AI_SERVICE_TOKEN ? { 'x-service-token': process.env.AI_SERVICE_TOKEN } : {},
 });
+client.interceptors.request.use((config) => {
+  config.baseURL = aiUrl('ai');
+  return config;
+});
+
 const post = async (path, data) => (await client.post(path, data)).data;
 export const aiService = {
   parseResume(path) {

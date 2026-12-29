@@ -4,9 +4,7 @@ import 'dotenv/config';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { aiUrl } from './services/aiService.js';
 import connectDB from './config/db.js';
 import mongoose from 'mongoose';
 import resumeRoutes from './routes/resume.routes.js';
@@ -15,18 +13,10 @@ import reportRoutes from './routes/report.routes.js';
 import transcriptionRoutes from './routes/transcription.routes.js';
 import ttsRoutes from './routes/tts.routes.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const app = express();
 const PORT = process.env.PORT || 5000;
 
 await connectDB();
-
-const uploadsDir = path.join(__dirname, '../uploads');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-}
 
 app.use(helmet());
 app.use(
@@ -80,10 +70,7 @@ app.get('/api/health', async (req, res) => {
   } catch (e) {}
 
   try {
-    const response = await fetch(
-      (process.env.PYTHON_AI_SERVICE_URL || 'http://localhost:8000') + '/health',
-      { signal: AbortSignal.timeout(3000) },
-    );
+    const response = await fetch(aiUrl('health'), { signal: AbortSignal.timeout(3000) });
     if (response.ok) aiStatus = 'reachable';
   } catch (e) {}
 
