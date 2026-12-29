@@ -104,3 +104,5 @@ export const server = app.listen(PORT, process.env.HOST, () => {
 });
 
 attachCaptions(server);
+
+export default server;
