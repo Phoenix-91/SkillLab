@@ -84,7 +84,10 @@ jobs:
         run: python -m compileall -q app && python -m unittest discover -s tests
 
   deploy:
-    name: Deploy all services to Vercel
+    name: Deploy or verify Vercel deployment
+    permissions:
+      contents: read
+      statuses: read
     runs-on: ubuntu-latest
     needs: [test-frontend, test-backend, test-ai-service]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -98,7 +101,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - name: Deploy from repository root
+      - name: Select deployment method
         id: deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -109,16 +112,53 @@ jobs:
               missing+=("$name")
             fi
           done
-          if (( ${#missing[@]} )); then
-            echo "::error::Missing ${missing[*]}. Add the missing repository secrets under Settings > Secrets and variables > Actions."
+          if (( ${#missing[@]} == 3 )); then
+            echo "mode=git" >> "$GITHUB_OUTPUT"
+          elif (( ${#missing[@]} )); then
+            echo "::error::Incomplete Vercel CLI configuration. Missing ${missing[*]}. Check repository Actions secrets."
             exit 1
+          else
+            echo "mode=cli" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Wait for Vercel Git integration on this commit
+        if: steps.deploy.outputs.mode == 'git'
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCTION_URL: ${{ vars.VERCEL_PRODUCTION_URL }}
+        run: |
+          for attempt in {1..40}; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" \
+              --jq '[.statuses[] | select(.context == "Vercel")][0].state // "missing"')
+            case "$state" in
+              success)
+                if [[ -z "$PRODUCTION_URL" ]]; then
+                  echo "::warning::Vercel reported success. Health check skipped. Set VERCEL_PRODUCTION_URL to a public production URL to enable it."
+                fi
+                exit 0 ;;
+              failure|error)
+                echo "::error::Vercel reported $state for $GITHUB_SHA"
+                exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::No successful Vercel status for $GITHUB_SHA. Check the Vercel Git integration or configure the three CLI secrets."
+          exit 1
+
+      - name: Deploy from repository root
+        if: steps.deploy.outputs.mode == 'cli'
+        id: cli
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
           URL=$(npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN")
           echo "url=$URL" >> "$GITHUB_OUTPUT"
 
       - name: Check MongoDB and private FastAPI through Express
+        if: steps.deploy.outputs.mode == 'cli' || vars.VERCEL_PRODUCTION_URL != ''
         env:
-          DEPLOYMENT_URL: ${{ steps.deploy.outputs.url }}
+          DEPLOYMENT_URL: ${{ steps.cli.outputs.url || vars.VERCEL_PRODUCTION_URL }}
         run: |
-          curl --fail --silent --show-error --retry 3 "$DEPLOYMENT_URL/api/health" |
+          curl --fail --silent --show-error --retry 3 "${DEPLOYMENT_URL%/}/api/health" |
             jq -e '.mongo == "connected" and .aiService == "reachable"'

@@ -74,7 +74,9 @@ Configure these variables in the Vercel project for each environment.
 
 Vercel injects `PYTHON_AI_SERVICE_URL` into Express at runtime. Leave it unset in project settings and local files. The browser uses same-origin `/api` for HTTP and captions. FastAPI has no public route.
 
-GitHub Actions deploys from the repository root after all three test jobs pass on a push to `main`. Under **Settings → Secrets and variables → Actions**, add these repository secrets.
+On pushes to `main`, Vercel's Git integration can deploy independently of GitHub Actions. With all three CLI settings absent, Actions waits after tests for the `Vercel` status on the pushed commit. It fails on a failed status or after about ten minutes without success. Set the repository variable `VERCEL_PRODUCTION_URL` to the public production origin (including `https://`) to check MongoDB and FastAPI. Without it, Actions warns and only verifies the deployment status.
+
+To deploy through the CLI after tests instead, disable automatic Git deployments to avoid duplicate builds and add all three repository secrets under **Settings → Secrets and variables → Actions**. Partial configuration fails the job. CLI deployments always check the returned deployment URL.
 
 - `VERCEL_ORG_ID` — the owning team's ID (`orgId`)
 - `VERCEL_PROJECT_ID` — the project's ID (`projectId`)
